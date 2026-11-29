@@ -156,17 +156,28 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     Bridge.SetFairPercent(S.fairPct)
     Bridge.SetValuationSystem(S.system)
     function Bridge.GetInventory()
-        if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return {} end
-        local items = LiveEngine.GetInventory()
+        if not LiveEngine then return {} end
+        local statusOk, status = pcall(LiveEngine.GetStatus)
+        if not statusOk or type(status) ~= "table" or status.status ~= "ready" then return {} end
+        local inventoryOk, items = pcall(LiveEngine.GetInventory)
+        if not inventoryOk or type(items) ~= "table" then return {} end
         local out = {}
-        for _, item in ipairs(items or {}) do out[#out+1] = { item.itemName, item.qty } end
+        for _, item in ipairs(items) do
+            if type(item) == "table" and type(item.itemName) == "string" then
+                out[#out+1] = { item.itemName, math.max(1, tonumber(item.qty) or 1) }
+            end
+        end
         return out
     end
     function Bridge.GetHistory() return {} end
     function Bridge.GetSample()
-        if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return { theirs = {}, mine = {} } end
-        local trade = LiveEngine.GetTrade()
-        if not trade then return { theirs = {}, mine = {} } end
+        if not LiveEngine then return { theirs = {}, mine = {} } end
+        local statusOk, status = pcall(LiveEngine.GetStatus)
+        if not statusOk or type(status) ~= "table" or status.status ~= "ready" then
+            return { theirs = {}, mine = {} }
+        end
+        local tradeOk, trade = pcall(LiveEngine.GetTrade)
+        if not tradeOk or type(trade) ~= "table" then return { theirs = {}, mine = {} } end
         local unknownMine, unknownTheirs = 0, 0
         local function convert(items, side)
             local out = {}
@@ -192,18 +203,36 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
             local callOk, loaded, loadError = pcall(function() return LiveEngine.Load(true) end)
             local ok = callOk and loaded == true
             if ok then
-                wipe(DB); wipe(DBIndex)
-                for _, item in ipairs(LiveEngine.GetItemDatabase()) do
-                    local copy = {
-                        name=item.name, cat=item.cat, rarity=item.rarity, value=item.value,
-                        demand=item.demand or "Unknown", rarityScore=item.rarityScore or "Unknown",
-                        trend=item.trend or "Unknown", trendT=item.trendT or item.trend or "Unknown",
-                        trendG=item.trendG or "▬", origin=item.origin or "Supreme Values",
-                    }
-                    DB[#DB+1] = copy
-                    DBIndex[copy.name] = copy
+                local dbOk, database = pcall(LiveEngine.GetItemDatabase)
+                local newDB, newIndex = {}, {}
+                if dbOk and type(database) == "table" then
+                    for _, item in ipairs(database) do
+                        if type(item) == "table" and type(item.name) == "string"
+                            and item.name ~= "" and tonumber(item.value) and tonumber(item.value) > 0 then
+                            local copy = {
+                                name=item.name, cat=item.cat or "Misc", rarity=item.rarity or "Unknown",
+                                value=tonumber(item.value),
+                                demand=item.demand or "Unknown", rarityScore=item.rarityScore or "Unknown",
+                                trend=item.trend or "Unknown", trendT=item.trendT or item.trend or "Unknown",
+                                trendG=item.trendG or "▬", origin=item.origin or "Supreme Values",
+                            }
+                            newDB[#newDB+1] = copy
+                            newIndex[copy.name] = copy
+                        end
+                    end
                 end
-                Bus.fire("values"); Bus.fire("inventory")
+                if not dbOk or #newDB == 0 then
+                    ok = false
+                    loadError = "Supreme engine returned no usable numeric item records"
+                        .. (not dbOk and (": " .. tostring(database)) or "")
+                else
+                    wipe(DB); wipe(DBIndex)
+                    for _, item in ipairs(newDB) do
+                        DB[#DB+1] = item
+                        DBIndex[item.name] = item
+                    end
+                    Bus.fire("values"); Bus.fire("inventory")
+                end
             end
             if done then
                 if ok then done(true, loadError)
