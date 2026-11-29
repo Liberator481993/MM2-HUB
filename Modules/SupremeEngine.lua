@@ -695,6 +695,7 @@ function Engine.GetInventory()
         for itemKey, record in pairs(node) do
             if type(record) == "table" then
                 local item = lookup[itemKey]
+                local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(itemKey)]
                 local hasRecordFields = record.Amount ~= nil or record.amount ~= nil
                     or record.Quantity ~= nil or record.Frame ~= nil
                     or record.ItemName ~= nil or record.Name ~= nil
@@ -702,12 +703,12 @@ function Engine.GetInventory()
                 for _, child in pairs(record) do
                     if type(child) == "table" then hasNestedTables = true break end
                 end
-                if hasRecordFields or (item and not hasNestedTables) then
+                if hasRecordFields or ((item or type(direct) == "table") and not hasNestedTables) then
                     local name = item and displayName(kind, item)
+                        or (type(direct) == "table" and direct.name)
                         or clean(record.ItemName or record.DisplayName or record.Name or itemKey)
                     if name == "" then name = "Unknown item (" .. tostring(itemKey) .. ")" end
                     local quantity = parseQuantity(record.Amount or record.amount or record.Quantity or 1)
-                    local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(itemKey)]
                     local value, tier, meta
                     if type(direct) == "table" then
                         value, tier, meta = direct.value, direct.tier, direct
