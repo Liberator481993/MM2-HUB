@@ -20,7 +20,7 @@ local RARITY = {
     godlies="Godly", legendaries="Legendary", rares="Rare",
     uncommons="Uncommon", commons="Common", pets="Pet", misc="Misc"
 }
-local BASE = "https://www.supremevalues.com/mm2/"
+local BASE = "https://supremevalues.com/mm2/"
 local player = Players.LocalPlayer
 local state = {
     status="idle", error=nil, updatedAt=0, duration=0, pages=0,
@@ -101,7 +101,15 @@ local function requestPage(url)
     if type(syn) == "table" and type(syn.request) == "function" then table.insert(candidates, {"syn.request", syn.request}) end
     if type(http) == "table" and type(http.request) == "function" then table.insert(candidates, {"http.request", http.request}) end
     for _, entry in ipairs(candidates) do
-        local ok, response = pcall(entry[2], {Url=url, Method="GET", Headers={["User-Agent"]="Mozilla/5.0", Accept="text/html"}})
+        local ok, response = pcall(entry[2], {
+            Url=url, Method="GET",
+            Headers={
+                ["User-Agent"]="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                ["Accept"]="text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                ["Accept-Language"]="en-US,en;q=0.9",
+                ["Cache-Control"]="no-cache"
+            }
+        })
         if ok then
             local body = accept(response, entry[1])
             if body then return body end
@@ -335,8 +343,8 @@ local function buildMapping(entries, database)
             local expected = RARITY[category]
             local valid = (candidate.kind == "Pet") == (category == "pets")
                 and isChroma == chroma
-                and (not kind or itemType:lower() == kind:lower())
-                and (not year or itemYear == year)
+                and (not kind or itemType == "" or itemType:lower() == kind:lower())
+                and (not year or itemYear == "" or itemYear == year)
                 and (category == "pets" or not expected or category == "chromas" or category == "misc" or rarity == expected:lower())
             if valid then matches[#matches+1] = candidate end
         end
