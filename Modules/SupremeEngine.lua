@@ -91,6 +91,14 @@ local function requestPage(url)
             lastReason = source .. " response too short (" .. tostring(#response) .. " bytes)"
             return nil
         end
+        local lowerBody = response:lower()
+        if lowerBody:find("_incapsula_resource", 1, true)
+            or lowerBody:find("request unsuccessful", 1, true)
+            or lowerBody:find("checking your browser", 1, true)
+            or lowerBody:find("verify you are human", 1, true) then
+            lastReason = source .. " was blocked by the site's browser-verification page"
+            return nil
+        end
         -- Do not require a particular CSS class here: Supreme can change its
         -- card markup independently of the page transport.
         return response
