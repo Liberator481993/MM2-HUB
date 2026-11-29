@@ -1553,7 +1553,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		if #hist == 0 then
     			label(list, "No real trades recorded yet. History will appear after trade detection is connected.", 12, "sub", F.M, { Size = UDim2.new(1, -12, 0, 48), TextWrapped = true })
     		end
-    		sPL(sfmt(pl), (pl > 0) and "good" or ((pl < 0) and "bad" or nil))
+    		sPL(#hist > 0 and sfmt(pl) or "–", (pl > 0) and "good" or ((pl < 0) and "bad" and "bad" or nil))
     		sCnt(tostring(#hist))
     		sWin(#hist > 0 and string.format("%d%%", math.floor(wins / #hist * 100 + 0.5)) or "–")
     	end
@@ -1611,7 +1611,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			local v = verdict(h.giveV, h.getV)
     			if v == "WIN" then w = w + 1 elseif v == "FAIR" then fa = fa + 1 else lo = lo + 1 end
     		end
-    		sPL(sfmt(pl), (pl > 0) and "good" or ((pl < 0) and "bad" or nil))
+    		sPL(#hist > 0 and sfmt(pl) or "–", (pl > 0) and "good" or ((pl < 0) and "bad" or nil))
     		sCnt(tostring(#hist)); sAvg(#hist > 0 and sfmt(pl / #hist) or "–")
             sBest(#hist > 0 and sfmt(best) or "–", #hist > 0 and "good" or nil)
     		local tot = math.max(#hist, 1)
