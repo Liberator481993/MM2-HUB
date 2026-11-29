@@ -1,0 +1,350 @@
+-- MM2 Trade Helper: live Supreme Values engine
+-- Executor-side Luau module. Returns an API table; creates no UI and never
+-- accepts, declines, sends, or modifies a trade.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Engine = {}
+local CATEGORIES = {
+    "sets", "uniques", "evos", "ancients", "vintages", "chromas",
+    "godlies", "legendaries", "rares", "uncommons", "commons",
+    "pets", "misc", "untradables"
+}
+local VALUE_CATEGORIES = {
+    uniques=true, ancients=true, vintages=true, chromas=true, godlies=true,
+    legendaries=true, rares=true, uncommons=true, commons=true, pets=true, misc=true
+}
+local RARITY = {
+    uniques="Unique", ancients="Ancient", vintages="Vintage", chromas="Godly",
+    godlies="Godly", legendaries="Legendary", rares="Rare",
+    uncommons="Uncommon", commons="Common", pets="Pet", misc="Misc"
+}
+local BASE = "https://www.supremevalues.com/mm2/"
+local player = Players.LocalPlayer
+local state = {
+    status="idle", error=nil, updatedAt=0, duration=0, pages=0,
+    entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
+}
+local values, byName, dbItems, dbPets = {}, {}, {}, {}
+local stopped = false
+
+local function clean(v)
+    return tostring(v or ""):gsub("[%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+end
+local function norm(v)
+    return string.lower(clean(v)):gsub("[^%w]", "")
+end
+local function parseNumber(v)
+    if v == nil then return nil end
+    local s = tostring(v):gsub("[,%s]", "")
+    if s == "" or not s:match("^%d+%.?%d*$") then return nil end
+    return tonumber(s)
+end
+local function decode(v)
+    local s = tostring(v or "")
+    s = s:gsub("<[^>]+>", " ")
+        :gsub("&amp;", "&"):gsub("&quot;", '"')
+        :gsub("&apos;", "'"):gsub("&#39;", "'"):gsub("&nbsp;", " ")
+        :gsub("&lt;", "<"):gsub("&gt;", ">")
+    return clean(s)
+end
+local function requestPage(url)
+    local candidates = {}
+    if type(request) == "function" then table.insert(candidates, request) end
+    if type(http_request) == "function" then table.insert(candidates, http_request) end
+    if type(syn) == "table" and type(syn.request) == "function" then table.insert(candidates, syn.request) end
+    if type(http) == "table" and type(http.request) == "function" then table.insert(candidates, http.request) end
+    for _, fn in ipairs(candidates) do
+        local ok, response = pcall(fn, {Url=url, Method="GET", Headers={["User-Agent"]="Mozilla/5.0", Accept="text/html"}})
+        if ok then
+            if type(response) == "table" then
+                local code = tonumber(response.StatusCode or response.Status or 200)
+                response = (code and code >= 200 and code < 300) and (response.Body or response.body) or nil
+            end
+            if type(response) == "string" and #response > 5000 and response:find('class="itemcolumn"', 1, true) then
+                return response
+            end
+        end
+    end
+    local ok, response = pcall(function() return game:HttpGet(url) end)
+    if ok and type(response) == "string" and #response > 5000 and response:find('class="itemcolumn"', 1, true) then
+        return response
+    end
+    return nil, "HTTP unavailable or invalid response"
+end
+local function parseCategory(category, html, out)
+    local count, cursor = 0, 1
+    while true do
+        local first = html:find('<div class="itemcolumn"', cursor, true)
+        if not first then break end
+        local nextItem = html:find('<div class="itemcolumn"', first + 23, true)
+        local card = html:sub(first, (nextItem or (#html + 1)) - 1)
+        cursor = nextItem or (#html + 1)
+        local body = decode(card)
+        local tier = body:match("Value%s*%-%s*([x×]%s*[%d,%.]+%s+T%d+%s+[%a]+)")
+        local rawValue = body:match("Value%s*%-%s*([%d][%d,%.%s]*)")
+        local value = not tier and parseNumber(rawValue) or nil
+        if not value and not tier then
+            value = parseNumber(card:match('data%-value="([^"]+)"') or card:match("data%-value='([^']+)'"))
+        end
+        local nameMarkup = card:match('<div[^>]-class="[^"]*itemhead[^"]*"[^>]*>(.-)</div>')
+            or card:match("<div[^>]-class='[^']*itemhead[^']*'[^>]*>(.-)</div>")
+        local originMarkup = card:match('<[^>]-class="[^"]*itemorigin[^"]*"[^>]*>(.-)</[^>]+>')
+            or card:match("<[^>]-class='[^']*itemorigin[^']*'[^>]*>(.-)</[^>]+>")
+        local imageAlt = card:match('<img[^>]-alt="([^"]*)"') or card:match("<img[^>]-alt='([^']*)'")
+        local name = decode(nameMarkup)
+        if (value and value > 0 or tier) and name ~= "" and not decode(originMarkup):lower():find("deletion", 1, true) then
+            out[#out+1] = {
+                category=category, name=name, value=value, tier=tier,
+                image=decode(imageAlt), origin=decode(originMarkup),
+                year=card:match('data%-year="(%d%d%d%d)') or card:match("data%-year='(%d%d%d%d)"),
+                class=decode(card:match("Class%s*%-%s*<b>(.-)</b>") or card:match('data%-class="([^"]+)"'))
+            }
+            count = count + 1
+        end
+    end
+    return count
+end
+local function splitName(raw)
+    local s = clean(raw):gsub("%s*%[[^%]]*%]%s*$", "")
+    local year
+    local b, y = s:match("^(.-)%s*%((%d%d%d%d)%)%s*$")
+    if b then s, year = clean(b), y end
+    local kind
+    b, y = s:match("^(.-)%s*%((Knife)%)%s*$")
+    if not b then b, y = s:match("^(.-)%s*%((Gun)%)%s*$") end
+    if not b then b, y = s:match("^(.-)%s+(Knife)$") end
+    if not b then b, y = s:match("^(.-)%s+(Gun)$") end
+    if b then s, kind = clean(b), y end
+    return s, kind, year
+end
+local function loadDatabase()
+    local folder = ReplicatedStorage:FindFirstChild("Database")
+    local module = folder and folder:FindFirstChild("Sync")
+    if not module then return nil, "ReplicatedStorage.Database.Sync missing" end
+    local ok, data = pcall(require, module)
+    if not ok or type(data) ~= "table" or type(data.Item) ~= "table" then
+        return nil, "Database.Sync unavailable: " .. tostring(data)
+    end
+    return data
+end
+local function buildMapping(entries, database)
+    local dbByCategory = {}
+    local function add(kind, id, item)
+        local name = kind == "Pet" and item.Name or (item.ItemName or item.Name)
+        if not name then return end
+        local key = norm(name)
+        dbByCategory[key] = dbByCategory[key] or {}
+        table.insert(dbByCategory[key], {kind=kind, id=tostring(id), item=item, name=tostring(name)})
+    end
+    for id, item in pairs(database.Item or {}) do if type(item)=="table" then add("Item", id, item) end end
+    for id, item in pairs(database.Pets or {}) do if type(item)=="table" then add("Pet", id, item) end end
+
+    local mapped, nameMap = {}, {}
+    local function put(name, value, tier, category, key)
+        if not value and not tier then return end
+        local n = norm(name)
+        if n == "" then return end
+        local old = nameMap[n]
+        if old and (old.value ~= value or old.tier ~= tier) then
+            nameMap[n] = false -- conflicting values are intentionally unresolved
+        elseif old == nil then
+            nameMap[n] = {name=name, value=value, tier=tier, category=category, dbKey=key}
+        end
+    end
+
+    for _, entry in ipairs(entries) do
+        local category = entry.category
+        local base, kind, year = splitName(entry.name)
+        local chroma = category == "chromas"
+        if chroma then base = base:gsub("^Chroma%s+", ""):gsub("^C%.%s+", "") end
+        local candidates = dbByCategory[norm(base)] or {}
+        local matches = {}
+        for _, candidate in ipairs(candidates) do
+            local item = candidate.item
+            local isChroma = item.Chroma == true
+            local itemType = clean(item.ItemType)
+            local itemYear = clean(item.Year)
+            local rarity = clean(item.Rarity)
+            local expected = RARITY[category]
+            local valid = (candidate.kind == "Pet") == (category == "pets")
+                and isChroma == chroma
+                and (not kind or itemType == kind)
+                and (not year or itemYear == year)
+                and (not expected or category == "chromas" or category == "misc" or rarity == expected)
+            if valid then matches[#matches+1] = candidate end
+        end
+        if #matches == 1 then
+            local candidate = matches[1]
+            local display = candidate.kind == "Pet" and candidate.item.Name or
+                (clean(candidate.item.ItemName or candidate.item.Name) .. (candidate.item.ItemType and (" " .. candidate.item.ItemType) or ""))
+            put(display, entry.value, entry.tier, category, candidate.id)
+            mapped[candidate.kind .. ":" .. candidate.id] = nameMap[norm(display)]
+        end
+    end
+    return mapped, nameMap
+end
+
+function Engine.Load(force)
+    if state.status == "loading" then return false, "already loading" end
+    if not force and state.status == "ready" and os.clock() - state.updatedAt < 900 then return true end
+    state.status, state.error = "loading", nil
+    local started = os.clock()
+    local entries, failed, pages = {}, {}, 0
+    local fetched, nextIndex = {}, 1
+    local workers = {}
+    for worker=1,4 do
+        workers[worker] = task.spawn(function()
+            while not stopped do
+                local index = nextIndex
+                nextIndex = nextIndex + 1
+                local category = CATEGORIES[index]
+                if not category then break end
+                local html, err = requestPage(BASE .. category)
+                fetched[index] = {html=html, error=err}
+            end
+        end)
+    end
+    local deadline = os.clock() + 50
+    while not stopped do
+        local complete = true
+        for i=1,#CATEGORIES do if not fetched[i] then complete=false break end end
+        if complete then break end
+        if os.clock() > deadline then break end
+        task.wait(0.1)
+    end
+    for i, category in ipairs(CATEGORIES) do
+        local result = fetched[i]
+        if result and result.html then
+            pages = pages + 1
+            if VALUE_CATEGORIES[category] then parseCategory(category, result.html, entries) end
+        else
+            failed[#failed+1] = category .. ": " .. tostring(result and result.error or "timeout")
+        end
+    end
+    if stopped then return false, "stopped" end
+    if #failed > 0 or pages ~= #CATEGORIES then
+        state.status, state.error = "failed", "Incomplete Supreme response ("..pages.."/"..#CATEGORIES.."): "..table.concat(failed, "; ")
+        state.duration = os.clock()-started
+        return false, state.error
+    end
+    if #entries < 300 then
+        state.status, state.error = "failed", "Only "..#entries.." Supreme value entries parsed; refusing partial database"
+        return false, state.error
+    end
+    local database, dbError = loadDatabase()
+    if not database then state.status, state.error = "failed", dbError return false, dbError end
+    local newMapped, newNames = buildMapping(entries, database)
+    local count = 0
+    for _ in pairs(newMapped) do count=count+1 end
+    if count < 300 then
+        state.status, state.error = "failed", "Only "..count.." exact MM2 records mapped; refusing guessed values"
+        return false, state.error
+    end
+    values, byName, dbItems, dbPets = newMapped, newNames, database.Item, database.Pets or {}
+    state.status, state.pages, state.entries, state.mapped = "ready", pages, #entries, count
+    state.updatedAt, state.duration = os.clock(), os.clock()-started
+    return true
+end
+
+function Engine.GetValueByName(name)
+    local entry = byName[norm(name)]
+    if not entry then
+        local base, kind = splitName(name)
+        local candidates = byName[norm(base)]
+        if candidates and candidates ~= false and (not kind or candidates.name:lower():find(kind:lower(), 1, true)) then entry=candidates end
+    end
+    if entry == false or not entry then return nil, "unmapped or ambiguous" end
+    return entry.value, entry.tier, entry
+end
+
+function Engine.GetInventory()
+    local modules = ReplicatedStorage:FindFirstChild("Modules")
+    local moduleScript = modules and modules:FindFirstChild("InventoryModule")
+    if not moduleScript then return {}, "InventoryModule missing" end
+    local ok, module = pcall(require, moduleScript)
+    if not ok or type(module) ~= "table" then return {}, "InventoryModule require failed" end
+    local data = type(module.MyInventory)=="table" and module.MyInventory.Data or nil
+    if type(data) ~= "table" then return {}, "MyInventory.Data missing" end
+    local result, total, known, unknown = {}, 0, 0, 0
+    local function scan(collection, kind)
+        if type(collection) ~= "table" then return end
+        for _, group in pairs(collection) do
+            if type(group)=="table" then
+                for itemKey, record in pairs(group) do
+                    if type(record)=="table" then
+                        local item = (kind=="Pet" and dbPets or dbItems)[itemKey]
+                        if item then
+                            local name = kind=="Pet" and item.Name or clean(item.ItemName or item.Name) .. (item.ItemType and (" " .. item.ItemType) or "")
+                            local qty = tonumber(record.Amount) or 1
+                            qty = math.clamp(math.floor(qty), 1, 1000000)
+                            local value, tier, meta = Engine.GetValueByName(name)
+                            result[#result+1] = {itemName=name, qty=qty, value=value, tier=tier, category=meta and meta.category}
+                            total = total + ((tonumber(value) or 0) * qty)
+                            if value then known=known+qty else unknown=unknown+qty end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    scan(data.Weapons, "Item")
+    scan(data.Pets, "Pet")
+    state.inventory = {items=result, total=total, known=known, unknown=unknown, count=known+unknown}
+    return result
+end
+
+function Engine.GetTrade()
+    local gui = player and player:FindFirstChildOfClass("PlayerGui")
+    if not gui then return nil, "PlayerGui unavailable" end
+    local screen = gui:FindFirstChild("TradeGUI") or gui:FindFirstChild("TradeGUI_Phone")
+    if not screen or not screen.Enabled then state.trade=nil return nil, "No active trade" end
+    local trade = screen:FindFirstChild("Container", true) or screen
+    local yours = trade:FindFirstChild("YourOffer", true)
+    local theirs = trade:FindFirstChild("TheirOffer", true)
+    if not yours or not theirs then state.trade=nil return nil, "Trade offers not found" end
+    local function scanOffer(root)
+        local out, total, known, count = {}, 0, 0, 0
+        local seen = {}
+        for _, node in ipairs(root:GetDescendants()) do
+            if node.Name=="ItemName" then
+                local tile=node.Parent
+                while tile and tile~=root and not tile:FindFirstChild("Container") do tile=tile.Parent end
+                if tile and not seen[tile] then
+                    seen[tile]=true
+                    local label=node:FindFirstChild("Label", true) or node
+                    local name=label:IsA("TextLabel") and clean(label.Text) or ""
+                    if name~="" then
+                        local amountNode=tile:FindFirstChild("Amount", true)
+                        local qty=1
+                        if amountNode and amountNode:IsA("TextLabel") then
+                            local raw=clean(amountNode.Text):gsub("%s","")
+                            local n=raw:match("^[xX×]?(%d+)$") or raw:match("^(%d+)[xX×]$")
+                            qty=math.clamp(tonumber(n) or 1,1,1000000)
+                        end
+                        local value,tier,meta=Engine.GetValueByName(name)
+                        out[#out+1]={name=name,qty=qty,value=value,tier=tier,category=meta and meta.category}
+                        count=count+qty
+                        if value then total=total+value*qty known=known+qty end
+                    end
+                end
+            end
+        end
+        return out,total,known,count
+    end
+    local mine,mineTotal,mineKnown,mineCount=scanOffer(yours)
+    local theirsItems,theirTotal,theirKnown,theirCount=scanOffer(theirs)
+    state.trade={mine=mine,theirs=theirsItems,mineTotal=mineTotal,theirTotal=theirTotal,
+        mineKnown=mineKnown,theirKnown=theirKnown,mineCount=mineCount,theirCount=theirCount}
+    return state.trade
+end
+
+function Engine.GetStatus()
+    local copy={}
+    for k,v in pairs(state) do copy[k]=v end
+    return copy
+end
+function Engine.Stop() stopped=true end
+
+return Engine
