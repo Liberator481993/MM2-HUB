@@ -50,6 +50,7 @@ check("player profile inventory cache uses a 90-second TTL", "PLAYER_INVENTORY_C
 check("failed player profile requests have a retry cooldown", "PLAYER_INVENTORY_RETRY_SECONDS = 25" in ENGINE)
 check("player profile scans are serialized by the UI queue", "playerScanRunning" in UI and "task.wait(0.8)" in UI)
 check("profile inventory aggregation keys by MM2 item ID", 'local key = (kind == "Pet" and "Pet:" or "Item:") .. tostring(id)' in ENGINE)
+check("player profile totals follow the selected Trade Checker valuation mode", "recalculatePlayerInventoryTotal" in ENGINE and "profile total did not follow Trade Checker rarity weighting" in ENGINE)
 check("profile inventory parses weapons, pets and unique weapons", "profile.Weapons.Owned" in ENGINE and "profile.Pets.Owned" in ENGINE and "profile.Uniques" in ENGINE)
 check("unknown profile items are shown as a lower-bound total", '"◆ ≥ " .. fmt(total, "Value")' in UI)
 check("player total badges are removed when engine stops", 'node.Name == "__MM2TH_PlayerTotal"' in ENGINE)
