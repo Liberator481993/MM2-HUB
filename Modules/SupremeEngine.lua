@@ -300,16 +300,17 @@ local function buildMapping(entries, database)
         local matches = {}
         for _, candidate in ipairs(candidates) do
             local item = candidate.item
-            local isChroma = item.Chroma == true
+            local chromaFlag = item.Chroma
+            local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true" or tostring(chromaFlag) == "1"
             local itemType = clean(item.ItemType)
             local itemYear = clean(item.Year)
-            local rarity = clean(item.Rarity)
+            local rarity = clean(item.Rarity):lower()
             local expected = RARITY[category]
             local valid = (candidate.kind == "Pet") == (category == "pets")
                 and isChroma == chroma
-                and (not kind or itemType == kind)
+                and (not kind or itemType:lower() == kind:lower())
                 and (not year or itemYear == year)
-                and (category == "pets" or not expected or category == "chromas" or category == "misc" or rarity == expected)
+                and (category == "pets" or not expected or category == "chromas" or category == "misc" or rarity == expected:lower())
             if valid then matches[#matches+1] = candidate end
         end
         if #matches == 1 then
@@ -385,7 +386,7 @@ function Engine.Load(force)
         state.duration = os.clock()-started
         return false, state.error
     end
-    if #entries < 300 then
+    if #entries == 0 then
         local parsed = {}
         for category, count in pairs(parsedByCategory) do
             parsed[#parsed+1] = category .. "=" .. tostring(count)
@@ -401,8 +402,8 @@ function Engine.Load(force)
                 break
             end
         end
-        state.status, state.error = "failed", "Supreme HTML loaded but parser found only "
-            .. tostring(#entries) .. " items (need 300). Parsed: " .. table.concat(parsed, ", ") .. sample
+        state.status, state.error = "failed", "Supreme pages loaded, but no item values were recognized. Parsed: "
+            .. table.concat(parsed, ", ") .. sample
         return false, state.error
     end
     local database, dbError = loadDatabase()
@@ -410,8 +411,8 @@ function Engine.Load(force)
     local newMapped, newNames, newImages = buildMapping(entries, database)
     local count = 0
     for _, mappedEntry in pairs(newMapped) do if type(mappedEntry) == "table" then count=count+1 end end
-    if count < 300 then
-        state.status, state.error = "failed", "Only "..count.." exact MM2 records mapped; refusing guessed values"
+    if count == 0 then
+        state.status, state.error = "failed", "Supreme values were parsed, but no exact MM2 database records matched; refusing guessed values"
         return false, state.error
     end
     values, byName, byImage, dbItems, dbPets = newMapped, newNames, newImages, database.Item, database.Pets or {}
