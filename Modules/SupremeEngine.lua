@@ -191,6 +191,15 @@ local function buildMapping(entries, database)
     for _, entry in ipairs(entries) do
         local category = entry.category
         local base, kind, year = splitName(entry.name)
+        local imageBase, imageKind, imageYear = splitName(entry.image)
+        if imageKind then
+            if kind and kind ~= imageKind then continue end
+            kind = imageKind
+        end
+        if imageYear then
+            if year and year ~= imageYear then continue end
+            year = imageYear
+        end
         local chroma = category == "chromas"
         if chroma then base = base:gsub("^Chroma%s+", ""):gsub("^C%.%s+", "") end
         local candidates = dbByCategory[norm(base)] or {}
