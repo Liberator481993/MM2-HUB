@@ -1170,12 +1170,10 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     	local function setting(key, v) S[key] = v; save(); refresh() end
     
-    	title(sc, "Notifications", "PARTIAL")
+    	title(sc, "Notifications", "NOT CONNECTED")
     	local c1 = card(sc, 12)
-    	toggle(row(c1, "Trade requests", "Alert when someone sends a trade", 50), S.notifTrade, function(v) setting("notifTrade", v) end)
-    	toggle(row(c1, "Item changes", "Alert when items are added or removed", 50), S.notifItems, function(v) setting("notifItems", v) end)
-    	toggle(row(c1, "Trade result", "Alert when a trade is accepted or declined", 50), S.notifResult, function(v) setting("notifResult", v) end)
-    	rightAnchor(U.button(row(c1, "Test notification", nil, 84), "Test", "soft", function() U.toast("Тестовое уведомление: предпросмотр отображается", "good", true) end, UDim2.fromOffset(84, 28)))
+    	label(c1, "Уведомления о запросах, изменениях предметов и результате обмена пока не подключены. Переключатели появятся, когда события будут реально обработаны.", 11, "sub", F.M, { TextWrapped = true })
+    	rightAnchor(U.button(row(c1, "Test notification preview", nil, 84), "Preview", "soft", function() U.toast("Тестовое уведомление: предпросмотр отображается", "good", true) end, UDim2.fromOffset(84, 28)))
     
     	title(sc, "Item information")
     	local c2 = card(sc, 12)
@@ -1183,7 +1181,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	toggle(row(c2, "Show trend", "Rising / stable / falling arrow", 50), S.showTrend, function(v) setting("showTrend", v) end)
     	toggle(row(c2, "Show rarity tag", nil, 50), S.showRarity, function(v) setting("showRarity", v) end)
     	toggle(row(c2, "Show duplicates", "Count of identical items", 50), S.showDupes, function(v) setting("showDupes", v) end)
-    	dropdown(row(c2, "Display style", nil, 140), { "Badge", "Compact tag", "Side panel" }, S.displayMode, function(v) setting("displayMode", v) end, 140)
+    	label(c2, "Display style: Badge (active implementation)", 10, "sub", F.R)
     
     	title(sc, "Value display")
     	local c3 = card(sc, 12)
@@ -1191,20 +1189,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	currencyDDs[#currencyDDs + 1] = cd
     	dropdown(row(c3, "Number format", "Short = 12.5K · Full = 12,500", 130), { "Short", "Full" }, S.numFormat, function(v) S.numFormat = v; save(); Bus.fire("values") end, 130)
     	dropdown(row(c3, "Difference", "How the gap between sides is shown", 130), { "Absolute", "Percent", "Both" }, S.diffMode, function(v) S.diffMode = v; save(); Bus.fire("values") end, 130)
-    	label(c3, "Price sources", 13, "text", F.M)
-    	local strip = U.chipRow(c3)
-    	local setters = {}
-    	for _, name in ipairs(SourceOrder) do
-    		local _, set = U.chip(strip, name, S.sources[name], function()
-    			local count = 0
-    			for _, v in pairs(S.sources) do if v then count = count + 1 end end
-    			if S.sources[name] and count <= 1 then U.toast("Keep at least one price source enabled", "warn", true); return end
-    			S.sources[name] = not S.sources[name]
-    			setters[name](S.sources[name]); save()
-    		end)
-    		setters[name] = set
-    	end
-    	label(c3, "Sources are labels for now — real price fetching plugs in through Bridge.", 10, "sub", F.R)
+    	label(c3, "Price source", 13, "text", F.M)
+    	U.badge(c3, "SUPREME VALUES · ACTIVE", "good")
+    	label(c3, "Другие источники не включены: переключатели появятся только после подключения реальной загрузки их цен.", 10, "sub", F.R, { TextWrapped = true })
     
     	title(sc, "Warnings")
     	local c4 = card(sc, 12)
