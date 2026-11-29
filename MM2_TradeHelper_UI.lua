@@ -181,6 +181,11 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         local ok, cached = pcall(LiveEngine.GetCachedPlayerInventory, target)
         return ok and cached or nil
     end
+    function Bridge.GetPlayerInventoryError(target)
+        if not LiveEngine or type(LiveEngine.GetPlayerInventoryError) ~= "function" then return nil end
+        local ok, message = pcall(LiveEngine.GetPlayerInventoryError, target)
+        return ok and message or nil
+    end
     function Bridge.GetHistory() return {} end
     function Bridge.GetSample()
         if not LiveEngine then return { theirs = {}, mine = {} } end
@@ -1129,7 +1134,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
 
         local cached = Bridge.GetCachedPlayerInventory(target)
         if not cached then
-            badge.Text = "◆ …"
+            badge.Text = Bridge.GetPlayerInventoryError(target) and "◆ N/A" or "◆ …"
             return false
         end
 
