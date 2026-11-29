@@ -124,6 +124,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local Currencies = { Value = { rate = 1, pre = "", suf = " V" } }
     local CurrencyOrder = { "Value" }
     local Systems = { "Pure Value", "Rarity Weighted", "Supreme Values" }
+    if not Currencies[S.currency] then S.currency = "Value" end
     local SourceOrder = { "Supreme Values", "MM2Values", "Community Avg", "Manual" }
     
     ------------------------------------------------------------------------ bus + bridge
@@ -1084,8 +1085,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		local t = Bridge.GetSample()
     		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
     		local m = mergeList(t.theirs)
-        if #t.mine == 0 and #t.theirs == 0 then
-            sum.Text = "ОЖИДАНИЕ АКТИВНОГО ОБМЕНА"
+        if #t.mine == 0 or #t.theirs == 0 then
+            sum.Text = "ОЖИДАНИЕ ПРЕДМЕТОВ С ОБЕИХ СТОРОН"
             warnL.Visible = false
         end
     		for i = 1, 3 do
@@ -1216,7 +1217,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	render = function()
     		fill(giveList, giveTot, trade.mine); fill(getList, getTot, trade.theirs)
     		local give, get = sumList(trade.mine), sumList(trade.theirs)
-        if #trade.mine == 0 and #trade.theirs == 0 then
+        if #trade.mine == 0 or #trade.theirs == 0 then
             vL.Text = "ОЖИДАНИЕ"; vL.TextColor3 = getColor("sub")
             vD.Text = "Открой окно обмена или нажми «Обновить обмен»"
         elseif give == 0 and get == 0 then
@@ -1651,7 +1652,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     	title(sc, "About")
     	local c4 = card(sc, 12)
-    	label(c4, "MM2 Trade Helper · UI prototype " .. VERSION, 12, "text", F.B)
+    	label(c4, "MM2 Trade Helper · Live Engine " .. VERSION, 12, "text", F.B)
     	label(c4, "Цены загружаются из Supreme Values. Инвентарь и активный обмен читаются из MM2. История трейдов пока не записывается. PC: RightShift — скрыть или показать окно.", 11, "sub", F.R)
     	local br = box(c4, UDim2.new(1, 0, 0, 32))
     	hlist(br, 8)
