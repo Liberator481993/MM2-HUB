@@ -147,7 +147,14 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         end
         return false
     end
+    function Bridge.SetValuationSystem(value)
+        if LiveEngine and type(LiveEngine.SetValuationSystem) == "function" then
+            return LiveEngine.SetValuationSystem(value)
+        end
+        return false
+    end
     Bridge.SetFairPercent(S.fairPct)
+    Bridge.SetValuationSystem(S.system)
     function Bridge.GetInventory()
         if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return {} end
         local items = LiveEngine.GetInventory()
@@ -1190,7 +1197,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local vL = label(top, "FAIR", 30, SEM.warn, F.B, { Size = UDim2.new(0.55, 0, 0, 36), TextWrapped = false })
     	local vD = label(top, "", 12, "sub", F.M, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 38), TextWrapped = false })
     	local sysDD = U.dropdown(top, Systems, S.system, function(v)
-    		S.system = v; save()
+    		S.system = v; save(); Bridge.SetValuationSystem(v)
     		if v:find("soon") then U.toast("Supreme Value isn't connected yet — using Pure Value", "warn", true) end
     		Bus.fire("values")
     	end, 150)
@@ -1706,7 +1713,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local c3 = card(sc, 12)
     	local cd = dropdown(row(c3, "Default currency", nil, 130), CurrencyOrder, S.currency, function(v) setCurrency(v) end, 130)
     	currencyDDs[#currencyDDs + 1] = cd
-    	dropdown(row(c3, "Valuation system", "Used by Calculator and Checker", 150), Systems, S.system, function(v) S.system = v; save(); Bus.fire("values") end, 150)
+    	dropdown(row(c3, "Valuation system", "Used by Calculator and Checker", 150), Systems, S.system, function(v)
+            S.system = v; save(); Bridge.SetValuationSystem(v); Bus.fire("values")
+        end, 150)
     	label(c3, "Price sources are configured in Trade Helper.", 10, "sub", F.R)
     
     	title(sc, "About")
@@ -1849,6 +1858,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	U.closeDD()
     	S = deepCopy(DEFAULTS)
     	Bridge.SetFairPercent(S.fairPct)
+        Bridge.SetValuationSystem(S.system)
     	if genv.MM2TH then genv.MM2TH.State = S end
     	save()
     	for _, e in pairs(pages) do e.cg:Destroy() end
