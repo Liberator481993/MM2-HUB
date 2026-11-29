@@ -27,6 +27,10 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - Trade history is not persisted, so historical profit charts are intentionally hidden rather than showing invented data. Trade-request and completed-trade notifications are not connected yet.
 - Only the Value currency is enabled; USD / Robux demo conversion rates were removed.
 
+## Automated source validation
+
+GitHub Actions builds the official Luau compiler (pinned to Luau 0.748) and compiles the loader, UI and Supreme engine on pushes and pull requests. This catches Luau syntax/compiler errors before a build is handed over. It does not emulate Roblox services or prove executor/game compatibility.
+
 ## Runtime verification
 
-The branch has been reviewed and updated in GitHub, but a live Arceus X session is not available from the repository editor. Runtime compatibility with a specific executor is therefore not claimed until verified in-game.
+A live Arceus X session is not available from the repository editor. Runtime compatibility with a specific executor is therefore not claimed until verified in-game.
