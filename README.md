@@ -5,7 +5,7 @@ Mobile-first MM2 Trade Helper for Arceus X / Delta. No Roblox Studio or Rojo wor
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129i"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129j"))()
 ```
 
 The loader fetches the UI and the live Supreme Values engine from the same branch.
@@ -18,7 +18,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - Ambiguous matches are left unvalued instead of guessing.
 - Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, verified values are shown on item tiles, and unmatched items remain visible as `Без цены`.
 - Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, and the helper polls for trade changes every 1.5 seconds.
-- Supreme Values refresh automatically every 15 minutes; if a refresh fails, the last successfully loaded prices remain available.
+- Supreme Values refresh automatically every 15 minutes; unavailable categories do not erase the last good prices, and a partial update is clearly marked.
 
 ## Current limitations
 
