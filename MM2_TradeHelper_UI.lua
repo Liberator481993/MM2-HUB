@@ -1485,7 +1485,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		if engineStatus and (engineStatus.updatedAtWall or 0) > 0 then
     			local lastUpdate = os.date("%H:%M:%S", engineStatus.updatedAtWall)
     			stamp.Text = "Цены обновлены · " .. lastUpdate
-    			if engineStatus.error then stamp.Text = stamp.Text .. " · ошибка обновления" end
+    			if engineStatus.error then stamp.Text = stamp.Text .. " · частично" end
     		elseif engineStatus and engineStatus.error then
     			stamp.Text = "Ошибка: " .. tostring(engineStatus.error)
     		elseif engineStatus and engineStatus.status == "loading" then
@@ -1897,7 +1897,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                         task.wait(900)
                         if genv.MM2TH and genv.MM2TH.Bridge == Bridge then
                             Bridge.UpdateDatabase(function(ok, err)
-                                if ok then
+                                if ok and err then
+                                    U.toast("Цены Supreme Values обновлены частично; старые значения сохранены", "warn", true)
+                                elseif ok then
                                     U.toast("Цены Supreme Values автоматически обновлены", "good", true)
                                 else
                                     U.toast("Автообновление цен не удалось: " .. tostring(err), "warn", true)
