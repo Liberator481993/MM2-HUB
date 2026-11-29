@@ -23,7 +23,7 @@ def check(name, condition):
 # Loader integrity: both modules must come from the same branch and version.
 check("loader fetches Supreme engine", 'fetchAndCompile("Modules/SupremeEngine.lua")' in LOADER)
 check("loader fetches UI", 'fetchAndCompile("MM2_TradeHelper_UI.lua")' in LOADER)
-check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\\s*=\\s*"\\?v=[^"]+"', LOADER)))
+check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\s*=\s*"\?v=[^"]+"', LOADER)))
 
 # Engine public API and defensive value handling.
 for method in (
@@ -52,8 +52,8 @@ check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
 check("history is not presented as real", "Trade history is not persisted" in README)
 
 # User-facing instructions must stay aligned with the actual loader.
-loader_version = re.search(r'CACHE_BUSTER\\s*=\\s*"\\?v=([^"]+)"', LOADER)
-readme_version = re.search(r'MM2_TradeHelper_LiveLoader\\.lua\\?v=([^")]+)', README)
+loader_version = re.search(r'CACHE_BUSTER\s*=\s*"\?v=([^"]+)"', LOADER)
+readme_version = re.search(r'MM2_TradeHelper_LiveLoader\.lua\?v=([^")]+)', README)
 check("README loadstring cache version matches loader",
       bool(loader_version and readme_version and loader_version.group(1) == readme_version.group(1)))
 check("README discloses missing runtime verification", "Runtime verification" in README and "not claimed until verified in-game" in README)
