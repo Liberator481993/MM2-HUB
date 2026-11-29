@@ -343,7 +343,7 @@ local function buildMapping(entries, database)
     for id, item in pairs(database.Pets or {}) do if type(item)=="table" then add("Pet", id, item) end end
 
     local mapped, nameMap, imageMap = {}, {}, {}
-    local function put(name, value, tier, category, key)
+    local function put(name, value, tier, category, key, source)
         if not value and not tier then return end
         local n = norm(name)
         if n == "" then return end
@@ -353,7 +353,13 @@ local function buildMapping(entries, database)
         elseif old and (old.value ~= value or old.tier ~= tier) then
             nameMap[n] = false -- conflicting values are intentionally unresolved
         elseif old == nil then
-            nameMap[n] = {name=name, value=value, tier=tier, category=category, dbKey=key}
+            nameMap[n] = {
+                name=name, value=value, tier=tier, category=category, dbKey=key,
+                demand=source and source.demand,
+                stability=source and source.stability,
+                rarityScore=source and source.rarityScore,
+                origin=source and source.origin
+            }
         end
     end
 
@@ -398,19 +404,21 @@ local function buildMapping(entries, database)
         if #matches == 1 then
             local candidate = matches[1]
             local display = displayName(candidate.kind, candidate.item)
-            put(display, entry.value, entry.tier, category, candidate.id)
+            put(display, entry.value, entry.tier, category, candidate.id, entry)
             -- A Chroma and its normal counterpart can share the same base
             -- name; never publish the Chroma price under the normal alias.
             if chroma and base ~= display then
-                put("Chroma " .. base, entry.value, entry.tier, category, candidate.id)
+                put("Chroma " .. base, entry.value, entry.tier, category, candidate.id, entry)
             elseif not chroma and base ~= display then
-                put(base, entry.value, entry.tier, category, candidate.id)
+                put(base, entry.value, entry.tier, category, candidate.id, entry)
             end
             -- Keep an ID-specific mapping even when a shared display name is
             -- ambiguous (most importantly: normal vs Chroma variants).
             local mappedEntry = {
                 name=display, value=entry.value, tier=entry.tier,
-                category=category, dbKey=candidate.id, chroma=chroma
+                category=category, dbKey=candidate.id, chroma=chroma,
+                demand=entry.demand, stability=entry.stability,
+                rarityScore=entry.rarityScore, origin=entry.origin
             }
             mapped[candidate.kind .. ":" .. candidate.id] = mappedEntry
             local image = assetId(candidate.item.Image or candidate.item.ImageId or candidate.item.ImageID)
@@ -606,7 +614,7 @@ function Engine.GetItemDatabase()
                 trend=entry.stability or "Unknown",
                 trendT=entry.stability or "Unknown",
                 trendG="▬",
-                origin="Supreme Values"
+                origin=entry.origin ~= "" and entry.origin or "Supreme Values"
             }
         end
     end
@@ -901,8 +909,10 @@ end
 function Engine.SelfTest()
     assert(parseNumber("4,600") == 4600, "comma-separated value parsing failed")
     assert(parseNumber("0.025") == 0.025, "fractional value parsing failed")
-    assert(parseQuantity("× 3") == 3, "multiplication-sign stack parsing failed")
-    assert(parseQuantity("x2") == 2 and parseQuantity("4x") == 4, "stack prefix/suffix parsing failed")
+    assert(parseQuantity("× 3") == 3 and parseQuantity("×3") == 3 and parseQuantity("3×") == 3,
+        "multiplication-sign stack parsing failed")
+    assert(parseQuantity("x2") == 2 and parseQuantity("4x") == 4 and parseQuantity("x 5") == 5,
+        "stack prefix/suffix parsing failed")
     assert(parseQuantity("0") == 1 and parseQuantity("-2") == 1, "invalid stack quantity fallback failed")
     local base, kind, year = splitName("Swirly Gun (2021)")
     assert(base == "Swirly" and kind == "Gun" and year == "2021", "weapon variant parsing failed")
