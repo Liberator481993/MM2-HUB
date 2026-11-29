@@ -268,6 +268,34 @@ function Engine.GetValueByName(name)
     return entry.value, entry.tier, entry
 end
 
+function Engine.GetItemDatabase()
+    local out, seen = {}, {}
+    local categoryNames = {
+        uniques="Uniques", ancients="Ancients", vintages="Vintage",
+        chromas="Chromas", godlies="Godlies", legendaries="Legendaries",
+        rares="Rares", uncommons="Uncommons", commons="Commons",
+        pets="Pets", misc="Misc"
+    }
+    for key, entry in pairs(values) do
+        if type(entry) == "table" and not seen[key] then
+            seen[key] = true
+            out[#out+1] = {
+                name=entry.name, cat=categoryNames[entry.category] or entry.category,
+                rarity=RARITY[entry.category] or "Unknown",
+                value=tonumber(entry.value) or 0, tier=entry.tier,
+                demand="Unknown", trend="stable", trendG="▬",
+                origin="Supreme Values"
+            }
+        end
+    end
+    table.sort(out, function(a,b)
+        if a.cat ~= b.cat then return a.cat < b.cat end
+        if a.value ~= b.value then return a.value > b.value end
+        return a.name < b.name
+    end)
+    return out
+end
+
 function Engine.GetInventory()
     local modules = ReplicatedStorage:FindFirstChild("Modules")
     local moduleScript = modules and modules:FindFirstChild("InventoryModule")
