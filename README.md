@@ -5,7 +5,7 @@ Mobile-first MM2 Trade Helper for Arceus X / Delta. No Roblox Studio or Rojo wor
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129l"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129m"))()
 ```
 
 The loader fetches the UI and the live Supreme Values engine from the same branch.
@@ -17,7 +17,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - Values are matched against `ReplicatedStorage.Database.Sync` (`Item` or `Weapons`, plus `Pets`) using item name, item type, rarity, year and Chroma flag. Normal and Chroma variants remain separate by internal item ID; image IDs are an additional trade-tile lookup.
 - Ambiguous matches are left unvalued instead of guessing.
 - Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, the in-app inventory list updates automatically, native inventory tiles receive value badges when their GUI structure is recognized, and unmatched items remain visible as `Без цены`.
-- Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, and the helper polls for trade changes every 1.5 seconds.
+- Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, the Trade Checker and helper preview follow live offer changes, and the helper polls for trade changes every 1.5 seconds. The selected Rarity Weighted mode is also applied to the native trade summary.
 - Supreme Values refresh automatically every 15 minutes; unavailable categories do not erase the last good prices, and a partial update is clearly marked.
 
 ## Current limitations
