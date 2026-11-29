@@ -168,6 +168,19 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         end
         return out
     end
+    function Bridge.GetPlayerInventory(target, force)
+        if not LiveEngine or type(LiveEngine.GetPlayerInventory) ~= "function" then
+            return nil, "Player inventory scanner unavailable"
+        end
+        local ok, inventory, err = pcall(LiveEngine.GetPlayerInventory, target, force)
+        if not ok then return nil, tostring(inventory) end
+        return inventory, err
+    end
+    function Bridge.GetCachedPlayerInventory(target)
+        if not LiveEngine or type(LiveEngine.GetCachedPlayerInventory) ~= "function" then return nil end
+        local ok, cached = pcall(LiveEngine.GetCachedPlayerInventory, target)
+        return ok and cached or nil
+    end
     function Bridge.GetHistory() return {} end
     function Bridge.GetSample()
         if not LiveEngine then return { theirs = {}, mine = {} } end
@@ -1023,6 +1036,155 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	if gui then gui:Destroy() end
     	genv.MM2TH = nil
     end
+    -- Add Supreme totals to the native MM2 player list. Scans are only
+    -- started for rows that are currently visible in the in-game leaderboard.
+    local playerScanRunning = false
+    local playerScanLast = {}
+    local PLAYER_BADGE_STALE_SECONDS = 90
+    local PLAYER_BADGE_RETRY_SECONDS = 25
+
+    local function isNativeGuiVisible(object, root)
+        local current = object
+        while current and current ~= root do
+            if current:IsA("GuiObject") and not current.Visible then return false end
+            if current:IsA("ScreenGui") and not current.Enabled then return false end
+            current = current.Parent
+        end
+        return current == root
+    end
+
+    local function belongsToPlayerList(row, root)
+        local current = row
+        while current and current ~= root do
+            local name = tostring(current.Name):lower()
+            if name:find("leaderboard", 1, true) or name:find("playerlist", 1, true) then
+                return true
+            end
+            current = current.Parent
+        end
+        return false
+    end
+
+    local function collectNativePlayerRows(playerGui)
+        local playersByName = {}
+        for _, target in ipairs(Players:GetPlayers()) do
+            playersByName[target.Name] = target
+        end
+
+        local rows = {}
+        for _, node in ipairs(playerGui:GetDescendants()) do
+            if node:IsA("TextLabel") or node:IsA("TextButton") then
+                local shownName = tostring(node.Text or ""):gsub("^%[ELITE%]%s*", "")
+                local target = playersByName[shownName]
+                if target and not rows[target] then
+                    local current = node.Parent
+                    for _ = 1, 9 do
+                        if not current or current == playerGui then break end
+                        if current:IsA("GuiObject")
+                            and (current:FindFirstChild("Level", true) or current:FindFirstChild("RankIcon", true))
+                            and belongsToPlayerList(current, playerGui) then
+                            rows[target] = current
+                            break
+                        end
+                        current = current.Parent
+                    end
+                end
+            end
+        end
+        return rows
+    end
+
+    local function paintPlayerTotal(row, target)
+        local badge = row:FindFirstChild("__MM2TH_PlayerTotal")
+        if not badge then
+            badge = Instance.new("TextLabel")
+            badge.Name = "__MM2TH_PlayerTotal"
+            badge.BackgroundColor3 = Color3.fromRGB(28, 22, 43)
+            badge.BackgroundTransparency = 0.12
+            badge.BorderSizePixel = 0
+            badge.Font = Enum.Font.GothamBold
+            badge.TextSize = 9
+            badge.TextColor3 = Color3.fromRGB(205, 184, 255)
+            badge.TextXAlignment = Enum.TextXAlignment.Center
+            badge.TextYAlignment = Enum.TextYAlignment.Center
+            badge.TextTruncate = Enum.TextTruncate.AtEnd
+            badge.TextWrapped = false
+            badge.ZIndex = row.ZIndex + 8
+            badge.Parent = row
+            local round = Instance.new("UICorner")
+            round.CornerRadius = UDim.new(0, 5)
+            round.Parent = badge
+            local outline = Instance.new("UIStroke")
+            outline.Color = Color3.fromRGB(126, 91, 190)
+            outline.Transparency = 0.55
+            outline.Thickness = 1
+            outline.Parent = badge
+        end
+
+        local width = math.clamp(math.floor(row.AbsoluteSize.X * 0.38), 72, 108)
+        badge.Size = UDim2.fromOffset(width, 14)
+        badge.Position = UDim2.new(0, 7, 1, -15)
+        badge.Visible = true
+        badge.ZIndex = row.ZIndex + 8
+
+        local cached = Bridge.GetCachedPlayerInventory(target)
+        if not cached then
+            badge.Text = "◆ …"
+            return false
+        end
+
+        local total = tonumber(cached.total) or 0
+        local known = tonumber(cached.known) or 0
+        local unknown = tonumber(cached.unknown) or 0
+        if known <= 0 and unknown > 0 then
+            badge.Text = "◆ N/A"
+        elseif unknown > 0 then
+            badge.Text = "◆ ≈ " .. fmt(total, "Value")
+        else
+            badge.Text = "◆ " .. fmt(total, "Value")
+        end
+        return cached.status == "ready"
+            and os.clock() - (tonumber(cached.cachedAt) or 0) < PLAYER_BADGE_STALE_SECONDS
+    end
+
+    local function refreshNativePlayerTotals()
+        if not LiveEngine or type(LiveEngine.GetPlayerInventory) ~= "function" then return end
+        local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        if not playerGui then return end
+
+        local rows = collectNativePlayerRows(playerGui)
+        local queue = {}
+        local now = os.clock()
+        for target, row in pairs(rows) do
+            if row.Parent and isNativeGuiVisible(row, playerGui) then
+                local fresh = paintPlayerTotal(row, target)
+                local cached = Bridge.GetCachedPlayerInventory(target)
+                local cacheAge = cached and (now - (tonumber(cached.cachedAt) or 0)) or math.huge
+                local key = tostring(target.UserId or target.Name)
+                local last = playerScanLast[key] or 0
+                if (not fresh or cacheAge >= PLAYER_BADGE_STALE_SECONDS)
+                    and now - last >= PLAYER_BADGE_RETRY_SECONDS then
+                    queue[#queue+1] = target
+                    playerScanLast[key] = now
+                end
+            end
+        end
+
+        if #queue > 0 and not playerScanRunning then
+            playerScanRunning = true
+            task.spawn(function()
+                for _, target in ipairs(queue) do
+                    if not genv.MM2TH or genv.MM2TH.Bridge ~= Bridge then break end
+                    if target and target.Parent == Players then
+                        pcall(Bridge.GetPlayerInventory, target, false)
+                    end
+                    task.wait(0.8)
+                end
+                playerScanRunning = false
+            end)
+        end
+    end
+
     local armed = false
     closeBtn.Activated:Connect(function()
     	if armed then U.destroy(); return end
@@ -1899,6 +2061,15 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     ------------------------------------------------------------------------ start
     genv.MM2TH = { Bridge = Bridge, Bus = Bus, State = S, Notify = U.toast, Destroy = U.destroy, Version = VERSION }
     if LiveEngine then
+        task.spawn(function()
+            while genv.MM2TH and genv.MM2TH.Bridge == Bridge do
+                local statusOk, status = pcall(LiveEngine.GetStatus)
+                if statusOk and type(status) == "table" and status.status == "ready" then
+                    pcall(refreshNativePlayerTotals)
+                end
+                task.wait(1.5)
+            end
+        end)
         task.spawn(function()
             Bridge.UpdateDatabase(function(ok, err)
                 if ok and err then
