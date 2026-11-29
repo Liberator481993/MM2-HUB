@@ -1126,9 +1126,23 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
             outline.Parent = badge
         end
 
-        local width = math.clamp(math.floor(row.AbsoluteSize.X * 0.38), 72, 108)
-        badge.Size = UDim2.fromOffset(width, 14)
-        badge.Position = UDim2.new(0, 7, 1, -15)
+        local anchor = row:FindFirstChild("PlayerLabel", true)
+        if not anchor or not anchor:IsA("GuiObject") then
+            anchor = row:FindFirstChild("UsernameFrame", true)
+        end
+        if anchor and anchor:IsA("GuiObject") then
+            -- Place the total underneath the actual username instead of over
+            -- the avatar or the trade/action button on compact phone rows.
+            local x = math.max(4, anchor.AbsolutePosition.X - row.AbsolutePosition.X)
+            local y = anchor.AbsolutePosition.Y - row.AbsolutePosition.Y + anchor.AbsoluteSize.Y - 1
+            local width = math.clamp(math.floor(row.AbsoluteSize.X - x - 60), 72, 108)
+            badge.Size = UDim2.fromOffset(width, 14)
+            badge.Position = UDim2.fromOffset(x, math.max(0, y))
+        else
+            local width = math.clamp(math.floor(row.AbsoluteSize.X * 0.38), 72, 108)
+            badge.Size = UDim2.fromOffset(width, 14)
+            badge.Position = UDim2.new(0, 40, 1, -15)
+        end
         badge.Visible = true
         badge.ZIndex = row.ZIndex + 8
 
