@@ -944,6 +944,27 @@ local function buildPlayerInventory(profile)
     }
 end
 
+local function recalculatePlayerInventoryTotal(inventory)
+    if type(inventory) ~= "table" then return end
+    local rawTotal, selectedTotal = 0, 0
+    for _, item in ipairs(inventory.items or {}) do
+        local value = tonumber(item.value)
+        if value and value > 0 then
+            local quantity = math.max(1, tonumber(item.qty) or 1)
+            rawTotal = rawTotal + value * quantity
+            local selectedValue = value
+            if state.valueMode == "Rarity Weighted" then
+                local rarity = item.category == "chromas" and "Chroma" or RARITY[item.category]
+                selectedValue = value * (1 + (RARITY_BOOST[rarity] or 0))
+            end
+            selectedTotal = selectedTotal + selectedValue * quantity
+        end
+    end
+    inventory.supremeTotal = rawTotal
+    inventory.total = selectedTotal
+    inventory.valueMode = state.valueMode
+end
+
 function Engine.GetPlayerInventory(target, force)
     if stopped then return nil, "engine stopped" end
     if state.status ~= "ready" then return nil, "Supreme Values are not ready" end
@@ -968,6 +989,7 @@ function Engine.GetPlayerInventory(target, force)
                 count=state.inventory.count or #ownItems,
                 status=(state.inventory.unknown or 0) > 0 and "partial" or "ready"
             }
+            recalculatePlayerInventoryTotal(own)
             own.cachedAt, own.fetchedAt = now, os.time()
             own.playerName, own.userId = targetPlayer.Name, targetPlayer.UserId
             playerInventoryCache[cacheKey] = own
@@ -1031,6 +1053,7 @@ function Engine.GetPlayerInventory(target, force)
         return cached, buildError or "profile inventory unavailable"
     end
 
+    recalculatePlayerInventoryTotal(inventoryOrError)
     inventoryOrError.cachedAt = os.clock()
     inventoryOrError.fetchedAt = os.time()
     inventoryOrError.playerName = targetPlayer.Name
@@ -1191,6 +1214,9 @@ function Engine.SetValuationSystem(value)
         return false
     end
     state.valueMode = value
+    for _, inventory in pairs(playerInventoryCache) do
+        recalculatePlayerInventoryTotal(inventory)
+    end
     return true
 end
 function Engine.GetStatus()
@@ -1254,6 +1280,15 @@ function Engine.SelfTest()
         assert(profileInventory.count == 8 and profileInventory.status == "partial",
             "profile inventory partial status failed")
         assert(#profileInventory.items == 3, "profile inventory item aggregation failed")
+        local savedMode = state.valueMode
+        state.valueMode = "Rarity Weighted"
+        recalculatePlayerInventoryTotal(profileInventory)
+        assert(math.abs(profileInventory.total - 46.2) < 0.000001,
+            "profile total did not follow Trade Checker rarity weighting")
+        state.valueMode = savedMode
+        recalculatePlayerInventoryTotal(profileInventory)
+        assert(profileInventory.total == 45,
+            "profile total did not return to Supreme Values after mode reset")
     end)
     values, byName, dbItems, dbPets = savedValues, savedNames, savedItems, savedPets
     assert(profileTestOk, "profile inventory self-test failed: " .. tostring(profileTestError))
