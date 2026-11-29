@@ -456,8 +456,11 @@ local function updateTradeSummary(parent, tradeData)
         label.TextColor3 = Color3.fromRGB(190, 200, 215)
         return
     end
-    if tradeData.mineKnown == 0 and tradeData.theirKnown == 0 then
-        label.Text = "НЕТ ЧИСЛОВЫХ VALUE — ПРОВЕРЬ ПРЕДМЕТЫ"
+    local incomplete = tradeData.mineKnown < tradeData.mineCount or tradeData.theirKnown < tradeData.theirCount
+    if incomplete then
+        label.Text = "НЕПОЛНАЯ ОЦЕНКА · ОТДАЁШЬ " .. formatValue(tradeData.mineTotal)
+            .. " · ПОЛУЧАЕШЬ " .. formatValue(tradeData.theirTotal)
+            .. " · НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ"
         label.TextColor3 = Color3.fromRGB(255, 205, 120)
         return
     end
@@ -467,11 +470,9 @@ local function updateTradeSummary(parent, tradeData)
     if base > 0 and math.abs(diff) > base * 0.05 then
         verdict = diff > 0 and "WIN" or "LOSE"
     end
-    local incomplete = tradeData.mineKnown < tradeData.mineCount or tradeData.theirKnown < tradeData.theirCount
     label.Text = "ОТДАЁШЬ " .. formatValue(tradeData.mineTotal)
         .. "  ·  ПОЛУЧАЕШЬ " .. formatValue(tradeData.theirTotal)
         .. "  ·  " .. verdict .. (diff > 0 and " +" or " ") .. formatValue(diff)
-        .. (incomplete and "  ⚠ НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" or "")
     label.TextColor3 = verdict == "WIN" and Color3.fromRGB(120, 225, 170)
         or verdict == "LOSE" and Color3.fromRGB(255, 135, 145)
         or Color3.fromRGB(190, 205, 230)
