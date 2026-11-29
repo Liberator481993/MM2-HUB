@@ -1286,7 +1286,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local gridF = U.grid(sc, 150, 70, 8)
     	local function render()
     		clear(gridF)
-    		local grouped, n, total, unknown = {}, 0, 0, 0
+    		local grouped, n, total, unknown, uniq = {}, 0, 0, 0, 0
     		for _, e in ipairs(Bridge.GetInventory()) do
     			local name, qty = e[1], e[2] or 1
     			local it = DBIndex[name]
@@ -1297,6 +1297,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			if not entry then
     				entry = { item = it or { name=name, rarity="Unknown", cat="Без цены" }, qty=0, known=it~=nil }
     				grouped[name] = entry
+    				uniq = uniq + 1
     			end
     			entry.qty = entry.qty + qty
     		end
@@ -1320,7 +1321,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			return a[1].name < b[1].name
     		end)
     		big.Text = fmt(total)
-    		sub.Text = n .. " items  ·  " .. #grouped .. " unique  ·  showing " .. #list
+    		sub.Text = n .. " items  ·  " .. uniq .. " unique  ·  showing " .. #list
     			.. (unknown > 0 and ("  ·  " .. unknown .. " без цены") or "")
     		for _, e in ipairs(list) do U.itemCard(gridF, e[1], e[2]) end
     	end
