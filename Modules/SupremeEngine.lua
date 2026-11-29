@@ -388,7 +388,9 @@ local function buildMapping(entries, database)
             put(display, entry.value, entry.tier, category, candidate.id)
             -- A Chroma and its normal counterpart can share the same base
             -- name; never publish the Chroma price under the normal alias.
-            if not chroma and base ~= display then
+            if chroma and base ~= display then
+                put("Chroma " .. base, entry.value, entry.tier, category, candidate.id)
+            elseif not chroma and base ~= display then
                 put(base, entry.value, entry.tier, category, candidate.id)
             end
             -- Keep an ID-specific mapping even when a shared display name is
