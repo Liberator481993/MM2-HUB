@@ -31,6 +31,7 @@ local state = {
 }
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
 local stopped = false
+local playerInventoryCache, playerInventoryBusy, playerInventoryLastAttempt, playerInventoryErrors = {}, {}, {}, {}
 
 local function clean(v)
     return tostring(v or ""):gsub("[%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -810,6 +811,231 @@ function Engine.GetInventory()
     state.inventory = {items=result, total=total, known=known, unknown=unknown, count=known+unknown}
     return result
 end
+
+-- MM2's own ViewProfileModule calls this RemoteFunction to build another
+-- player's visible profile inventory. Use that same public in-game profile
+-- path; do not inspect arbitrary client/server state or guess hidden items.
+local PLAYER_INVENTORY_CACHE_SECONDS = 90
+local PLAYER_INVENTORY_RETRY_SECONDS = 25
+
+local function resolveProfileTarget(target)
+    if typeof(target) == "Instance" and target:IsA("Player") then
+        return target
+    end
+    if type(target) == "string" then
+        return Players:FindFirstChild(target)
+    end
+    return nil
+end
+
+local function getPlayerCacheKey(targetPlayer)
+    return tostring(targetPlayer.UserId or targetPlayer.Name)
+end
+
+function Engine.GetCachedPlayerInventory(target)
+    local targetPlayer = resolveProfileTarget(target)
+    if not targetPlayer then return nil end
+    return playerInventoryCache[getPlayerCacheKey(targetPlayer)]
+end
+
+function Engine.GetPlayerInventoryError(target)
+    local targetPlayer = resolveProfileTarget(target)
+    if not targetPlayer then return "Player not found" end
+    local entry = playerInventoryErrors[getPlayerCacheKey(targetPlayer)]
+    return entry and entry.message or nil
+end
+
+local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount)
+    local lookup = kind == "Pet" and dbPets or dbItems
+    local id = itemId
+    local item = lookup[id] or lookup[tostring(id)]
+    if not item and tonumber(id) then item = lookup[tonumber(id)] end
+    if not item and type(rawAmount) == "string" then
+        local alternate = lookup[rawAmount]
+        if alternate then id, item = rawAmount, alternate end
+    end
+
+    local amount = tonumber(rawAmount)
+    if amount == nil then amount = 1 end
+    if amount <= 0 then return end
+    amount = math.max(1, math.floor(amount))
+
+    local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(id)]
+    local name = item and displayName(kind, item)
+        or (type(direct) == "table" and direct.name)
+        or clean(id)
+    if name == "" then name = "Unknown item (" .. tostring(id) .. ")" end
+
+    local value, tier, meta
+    if type(direct) == "table" then
+        value, tier, meta = direct.value, direct.tier, direct
+    else
+        value, tier, meta = Engine.GetValueByName(name)
+    end
+    local key = norm(name)
+    if key == "" then key = kind .. ":" .. tostring(id) end
+    local existing = resultByName[key]
+    if existing then
+        existing.qty = existing.qty + amount
+        if not existing.value and value then
+            existing.value, existing.tier, existing.category = value, tier, meta and meta.category
+        end
+    else
+        resultByName[key] = {
+            itemName=name, qty=amount, value=value, tier=tier,
+            category=meta and meta.category, unknown=not value
+        }
+    end
+end
+
+local function buildPlayerInventory(profile)
+    if type(profile) ~= "table" or type(profile.Weapons) ~= "table"
+        or type(profile.Weapons.Owned) ~= "table" then
+        return nil, "MM2 returned an unexpected profile inventory format"
+    end
+
+    local aggregated = {}
+    addProfileInventoryItem = addProfileInventoryItem
+    for itemId, amount in pairs(profile.Weapons.Owned) do
+        addProfileInventoryItem(aggregated, "Item", itemId, amount)
+    end
+    if type(profile.Pets) == "table" and type(profile.Pets.Owned) == "table" then
+        for itemId, amount in pairs(profile.Pets.Owned) do
+            addProfileInventoryItem(aggregated, "Pet", itemId, amount)
+        end
+    end
+
+    -- Unique/Evolution weapons are returned separately by MM2's profile API.
+    if type(profile.Uniques) == "table" then
+        for _, unique in pairs(profile.Uniques) do
+            if type(unique) == "table" then
+                local itemId = unique.BaseItem
+                local item = itemId and (dbItems[itemId] or dbItems[tostring(itemId)])
+                if unique.EvoEquipped and item and type(item.Evo) == "table" then
+                    local xp = tonumber(unique.XP) or 0
+                    local stage = 1
+                    for i = 2, math.min(4, #item.Evo) do
+                        local required = tonumber(item.Evo[i] and item.Evo[i].XPRequired)
+                        if required and xp >= required then stage = i end
+                    end
+                    local evo = item.Evo[stage]
+                    if type(evo) == "table" and evo.ItemName then itemId = evo.ItemName end
+                end
+                if itemId ~= nil then
+                    addProfileInventoryItem(aggregated, "Item", itemId, 1)
+                end
+            end
+        end
+    end
+
+    local items, total, known, unknown = {}, 0, 0, 0
+    for _, entry in pairs(aggregated) do
+        items[#items+1] = entry
+        if tonumber(entry.value) and tonumber(entry.value) > 0 then
+            total = total + tonumber(entry.value) * entry.qty
+            known = known + entry.qty
+        else
+            unknown = unknown + entry.qty
+        end
+    end
+    table.sort(items, function(a, b)
+        if a.itemName ~= b.itemName then return a.itemName < b.itemName end
+        return a.qty < b.qty
+    end)
+    return {
+        items=items, total=total, known=known, unknown=unknown,
+        count=known+unknown, status=unknown > 0 and "partial" or "ready"
+    }
+end
+
+function Engine.GetPlayerInventory(target, force)
+    if stopped then return nil, "engine stopped" end
+    local targetPlayer = resolveProfileTarget(target)
+    if not targetPlayer then return nil, "player not found in this server" end
+
+    local cacheKey = getPlayerCacheKey(targetPlayer)
+    local cached = playerInventoryCache[cacheKey]
+    local now = os.clock()
+    if not force and cached and now - (cached.cachedAt or 0) < PLAYER_INVENTORY_CACHE_SECONDS then
+        return cached
+    end
+
+    -- The local player's inventory is already available through the existing
+    -- inventory reader, so do not spend a profile RemoteFunction request on it.
+    if targetPlayer == player then
+        local ok, ownItems = pcall(Engine.GetInventory)
+        if ok and type(ownItems) == "table" and type(state.inventory) == "table" then
+            local own = {
+                items=ownItems, total=state.inventory.total or 0,
+                known=state.inventory.known or 0, unknown=state.inventory.unknown or 0,
+                count=state.inventory.count or #ownItems,
+                status=(state.inventory.unknown or 0) > 0 and "partial" or "ready"
+            }
+            own.cachedAt, own.fetchedAt = now, os.time()
+            own.playerName, own.userId = targetPlayer.Name, targetPlayer.UserId
+            playerInventoryCache[cacheKey] = own
+            return own
+        end
+    end
+
+    if playerInventoryBusy[cacheKey] then
+        local started = os.clock()
+        while playerInventoryBusy[cacheKey] and os.clock() - started < 12 do
+            task.wait(0.1)
+        end
+        cached = playerInventoryCache[cacheKey]
+        if cached then return cached end
+        return nil, "profile scan already in progress"
+    end
+    if not force and playerInventoryLastAttempt[cacheKey]
+        and now - playerInventoryLastAttempt[cacheKey] < PLAYER_INVENTORY_RETRY_SECONDS then
+        if cached then return cached, "stale cache" end
+        return nil, "profile scan cooldown"
+    end
+
+    playerInventoryBusy[cacheKey] = true
+    playerInventoryLastAttempt[cacheKey] = now
+    local callOk, profileOrError = pcall(function()
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local extras = remotes and remotes:FindFirstChild("Extras")
+        local remote = extras and extras:FindFirstChild("GetFullInventory")
+        if not remote or not remote:IsA("RemoteFunction") then
+            error("MM2 Extras.GetFullInventory RemoteFunction missing")
+        end
+        -- This is the same argument used by MM2's own ViewProfileModule.
+        return remote:InvokeServer(targetPlayer.Name)
+    end)
+
+    if not callOk then
+        playerInventoryBusy[cacheKey] = nil
+        local message = "profile inventory request failed: " .. tostring(profileOrError)
+        playerInventoryErrors[cacheKey] = {message=message, at=os.clock()}
+        return cached, message
+    end
+
+    local buildOk, inventoryOrError, buildError = pcall(buildPlayerInventory, profileOrError)
+    if not buildOk then
+        playerInventoryBusy[cacheKey] = nil
+        local message = "profile inventory parser failed: " .. tostring(inventoryOrError)
+        playerInventoryErrors[cacheKey] = {message=message, at=os.clock()}
+        return cached, message
+    end
+    if not inventoryOrError then
+        playerInventoryBusy[cacheKey] = nil
+        playerInventoryErrors[cacheKey] = {message=buildError or "profile inventory unavailable", at=os.clock()}
+        return cached, buildError or "profile inventory unavailable"
+    end
+
+    inventoryOrError.cachedAt = os.clock()
+    inventoryOrError.fetchedAt = os.time()
+    inventoryOrError.playerName = targetPlayer.Name
+    inventoryOrError.userId = targetPlayer.UserId
+    playerInventoryCache[cacheKey] = inventoryOrError
+    playerInventoryErrors[cacheKey] = nil
+    playerInventoryBusy[cacheKey] = nil
+    return inventoryOrError
+end
+
 local function isVisible(object)
     local current = object
     while current and current:IsA("GuiObject") do
@@ -859,7 +1085,7 @@ function Engine.RefreshInventoryTiles()
                 while current and current ~= playerGui do
                     local name = tostring(current.Name):lower()
                     if name:find("trade", 1, true) then inTrade = true break end
-                    if name:find("inventory", 1, true) or name:find("itemgrid", 1, true) then
+                    if name:find("inventory", 1, true) or name:find("itemgrid", 1, true) or name:find("viewprofile", 1, true) then
                         inInventory = true
                     end
                     current = current.Parent
@@ -1002,6 +1228,10 @@ state.selfTestStatus = selfTestOk and "passed" or ("failed: " .. tostring(selfTe
 
 function Engine.Stop()
     stopped = true
+    for key in pairs(playerInventoryCache) do playerInventoryCache[key] = nil end
+    for key in pairs(playerInventoryBusy) do playerInventoryBusy[key] = nil end
+    for key in pairs(playerInventoryLastAttempt) do playerInventoryLastAttempt[key] = nil end
+    for key in pairs(playerInventoryErrors) do playerInventoryErrors[key] = nil end
     local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
     if playerGui then
         for _, node in ipairs(playerGui:GetDescendants()) do
