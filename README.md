@@ -5,7 +5,7 @@ Mobile-first MM2 Trade Helper for Arceus X / Delta. No Roblox Studio or Rojo wor
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129k"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129l"))()
 ```
 
 The loader fetches the UI and the live Supreme Values engine from the same branch.
@@ -16,7 +16,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - The engine fetches the 11 tradable Supreme value categories, parses item rows from their image-path delimiters (with HTML-layout fallbacks), and keeps every exact item match it can verify. Unknown or ambiguous items stay unvalued instead of blocking all successfully matched prices.
 - Values are matched against `ReplicatedStorage.Database.Sync` (`Item` or `Weapons`, plus `Pets`) using item name, item type, rarity, year and Chroma flag. Normal and Chroma variants remain separate by internal item ID; image IDs are an additional trade-tile lookup.
 - Ambiguous matches are left unvalued instead of guessing.
-- Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, verified values are shown on item tiles, and unmatched items remain visible as `Без цены`.
+- Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, the in-app inventory list updates automatically, native inventory tiles receive value badges when their GUI structure is recognized, and unmatched items remain visible as `Без цены`.
 - Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, and the helper polls for trade changes every 1.5 seconds.
 - Supreme Values refresh automatically every 15 minutes; unavailable categories do not erase the last good prices, and a partial update is clearly marked.
 
@@ -24,7 +24,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 
 - Trade history is intentionally empty; no fake trades are generated.
 - Items without a verified numeric value are marked `N/A` / `Без цены` and excluded from numeric totals; incomplete trades cannot receive WIN / FAIR / LOSE.
-- Historical statistics, trade export, and some notification controls are not connected yet.
+- Trade history is not persisted, so historical profit charts are intentionally hidden rather than showing invented data. Trade-request and completed-trade notifications are not connected yet.
 - Only the Value currency is enabled; USD / Robux demo conversion rates were removed.
 
 ## Runtime verification
