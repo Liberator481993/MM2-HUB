@@ -57,7 +57,20 @@ local function parseNumber(v)
 end
 local function parseQuantity(v)
     local s = tostring(v or ""):gsub("[%s,]", "")
-    local digits = s:match("^[xX×](%d+)$") or s:match("^(%d+)[xX×]$") or s:match("^(%d+)$")
+    local digits
+    -- Lua patterns operate on bytes in common Roblox executors, so the
+    -- UTF-8 multiplication sign (×) must be handled as a two-byte prefix
+    -- or suffix rather than inside a character class.
+    if s:sub(1, 2) == "×" then
+        digits = s:sub(3)
+    elseif s:sub(-2) == "×" then
+        digits = s:sub(1, -3)
+    else
+        digits = s:match("^[xX](%d+)$")
+            or s:match("^(%d+)[xX]$")
+            or s:match("^(%d+)$")
+    end
+    if not digits or not digits:match("^%d+$") then return 1 end
     local n = tonumber(digits)
     if not n or n < 1 or n ~= n or n >= math.huge or n > 1000000 then return 1 end
     return math.floor(n)
