@@ -368,7 +368,8 @@ local function formatValue(value)
     local text = tostring(whole):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
     local fraction = math.abs(number) - whole
     if fraction > 0 then
-        text = text .. string.format("%.3f", fraction):sub(2):gsub("0+$", "")
+        local fractionText = string.format("%.15f", fraction):gsub("0+$", "")
+        if fractionText ~= "" then text = text .. fractionText:sub(2) end
     end
     return (number < 0 and "-" or "") .. text
 end
@@ -448,6 +449,11 @@ local function updateTradeSummary(parent, tradeData)
     if tradeData.mineCount == 0 or tradeData.theirCount == 0 then
         label.Text = "ОЖИДАНИЕ ПРЕДМЕТОВ С ОБЕИХ СТОРОН"
         label.TextColor3 = Color3.fromRGB(190, 200, 215)
+        return
+    end
+    if tradeData.mineKnown == 0 and tradeData.theirKnown == 0 then
+        label.Text = "НЕТ ЧИСЛОВЫХ VALUE — ПРОВЕРЬ ПРЕДМЕТЫ"
+        label.TextColor3 = Color3.fromRGB(255, 205, 120)
         return
     end
     local diff = tradeData.theirTotal - tradeData.mineTotal
