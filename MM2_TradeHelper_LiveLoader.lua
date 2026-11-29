@@ -3,9 +3,10 @@
 -- loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua"))()
 local genv = (getgenv and getgenv()) or _G
 local ROOT = "https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/"
+local CACHE_BUSTER = "?v=20261129b"
 
 local function fetchAndCompile(path)
-    local source = game:HttpGet(ROOT .. path)
+    local source = game:HttpGet(ROOT .. path .. CACHE_BUSTER)
     if type(source) ~= "string" or #source < 100 then
         error("Downloaded source is empty: " .. path)
     end
