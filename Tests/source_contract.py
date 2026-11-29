@@ -22,6 +22,8 @@ def check(name, condition):
 
 check("loader fetches Supreme engine", 'fetchAndCompile("Modules/SupremeEngine.lua")' in LOADER)
 check("loader fetches UI", 'fetchAndCompile("MM2_TradeHelper_UI.lua")' in LOADER)
+check("loader destroys previous UI before reloading", 'previousUI.Destroy' in LOADER and LOADER.find("previousUI.Destroy") < LOADER.find("fetchAndCompile"))
+check("loader stops previous engine", "previousEngine.Stop" in LOADER)
 check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\s*=\s*"\?v=[^"]+"', LOADER)))
 
 for method in (
@@ -43,6 +45,8 @@ check("incomplete trade is not verdict-labeled", "if incomplete then" in ENGINE 
 
 check("bridge checks non-empty replacement database", "if not dbOk or #newDB == 0 then" in UI)
 check("bridge swaps database only after validation", UI.find("if not dbOk or #newDB == 0 then") < UI.find("wipe(DB); wipe(DBIndex)"))
+check("UI destroy stops engine", "if LiveEngine and LiveEngine.Stop then pcall(LiveEngine.Stop) end" in UI)
+check("UI destroy clears global handle", "genv.MM2TH = nil" in UI)
 check("trade polling is enabled", "task.wait(1.5)" in UI)
 check("inventory polling is enabled", "task.wait(5)" in UI)
 check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
