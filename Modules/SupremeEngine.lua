@@ -895,7 +895,6 @@ local function buildPlayerInventory(profile)
     end
 
     local aggregated = {}
-    addProfileInventoryItem = addProfileInventoryItem
     for itemId, amount in pairs(profile.Weapons.Owned) do
         addProfileInventoryItem(aggregated, "Item", itemId, amount)
     end
@@ -950,6 +949,7 @@ end
 
 function Engine.GetPlayerInventory(target, force)
     if stopped then return nil, "engine stopped" end
+    if state.status ~= "ready" then return nil, "Supreme Values are not ready" end
     local targetPlayer = resolveProfileTarget(target)
     if not targetPlayer then return nil, "player not found in this server" end
 
@@ -1235,7 +1235,7 @@ function Engine.Stop()
     local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
     if playerGui then
         for _, node in ipairs(playerGui:GetDescendants()) do
-            if node.Name == "__MM2TH_LiveValueBadge" or node.Name == "__MM2TH_LiveTradeSummary" then
+            if node.Name == "__MM2TH_LiveValueBadge" or node.Name == "__MM2TH_LiveTradeSummary" or node.Name == "__MM2TH_PlayerTotal" then
                 pcall(function() node:Destroy() end)
             end
         end
