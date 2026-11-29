@@ -64,28 +64,52 @@ local function decode(v)
     return clean(s)
 end
 local function requestPage(url)
+    local lastReason = "no HTTP method available"
+    local function accept(response, source)
+        local code
+        if type(response) == "table" then
+            code = tonumber(response.StatusCode or response.Status or response.status_code)
+            local body = response.Body or response.body or response.ResponseBody
+            if code and (code < 200 or code >= 300) then
+                lastReason = source .. " returned HTTP " .. tostring(code)
+                return nil
+            end
+            response = body
+        end
+        if type(response) ~= "string" then
+            lastReason = source .. " returned " .. type(response) .. " instead of HTML"
+            return nil
+        end
+        if #response < 1000 then
+            lastReason = source .. " response too short (" .. tostring(#response) .. " bytes)"
+            return nil
+        end
+        -- Do not require a particular CSS class here: Supreme can change its
+        -- card markup independently of the page transport.
+        return response
+    end
     local candidates = {}
-    if type(request) == "function" then table.insert(candidates, request) end
-    if type(http_request) == "function" then table.insert(candidates, http_request) end
-    if type(syn) == "table" and type(syn.request) == "function" then table.insert(candidates, syn.request) end
-    if type(http) == "table" and type(http.request) == "function" then table.insert(candidates, http.request) end
-    for _, fn in ipairs(candidates) do
-        local ok, response = pcall(fn, {Url=url, Method="GET", Headers={["User-Agent"]="Mozilla/5.0", Accept="text/html"}})
+    if type(request) == "function" then table.insert(candidates, {"request", request}) end
+    if type(http_request) == "function" then table.insert(candidates, {"http_request", http_request}) end
+    if type(syn) == "table" and type(syn.request) == "function" then table.insert(candidates, {"syn.request", syn.request}) end
+    if type(http) == "table" and type(http.request) == "function" then table.insert(candidates, {"http.request", http.request}) end
+    for _, entry in ipairs(candidates) do
+        local ok, response = pcall(entry[2], {Url=url, Method="GET", Headers={["User-Agent"]="Mozilla/5.0", Accept="text/html"}})
         if ok then
-            if type(response) == "table" then
-                local code = tonumber(response.StatusCode or response.Status or 200)
-                response = (code and code >= 200 and code < 300) and (response.Body or response.body) or nil
-            end
-            if type(response) == "string" and #response > 5000 and response:find('class="itemcolumn"', 1, true) then
-                return response
-            end
+            local body = accept(response, entry[1])
+            if body then return body end
+        else
+            lastReason = entry[1] .. " failed: " .. tostring(response)
         end
     end
     local ok, response = pcall(function() return game:HttpGet(url) end)
-    if ok and type(response) == "string" and #response > 5000 and response:find('class="itemcolumn"', 1, true) then
-        return response
+    if ok then
+        local body = accept(response, "game:HttpGet")
+        if body then return body end
+    else
+        lastReason = "game:HttpGet failed: " .. tostring(response)
     end
-    return nil, "HTTP unavailable or invalid response"
+    return nil, lastReason
 end
 local function parseCategory(category, html, out)
     local count, cursor = 0, 1
@@ -252,6 +276,7 @@ function Engine.Load(force)
     state.status, state.error = "loading", nil
     local started = os.clock()
     local entries, failed, pages = {}, {}, 0
+    local parsedByCategory = {}
     local fetched, nextIndex = {}, 1
     local workers = {}
     for worker=1,4 do
@@ -278,7 +303,9 @@ function Engine.Load(force)
         local result = fetched[i]
         if result and result.html then
             pages = pages + 1
-            if VALUE_CATEGORIES[category] then parseCategory(category, result.html, entries) end
+            if VALUE_CATEGORIES[category] then
+                parsedByCategory[category] = parseCategory(category, result.html, entries)
+            end
         else
             failed[#failed+1] = category .. ": " .. tostring(result and result.error or "timeout")
         end
@@ -290,7 +317,23 @@ function Engine.Load(force)
         return false, state.error
     end
     if #entries < 300 then
-        state.status, state.error = "failed", "Only "..#entries.." Supreme value entries parsed; refusing partial database"
+        local parsed = {}
+        for category, count in pairs(parsedByCategory) do
+            parsed[#parsed+1] = category .. "=" .. tostring(count)
+        end
+        table.sort(parsed)
+        local sample = ""
+        for _, result in pairs(fetched) do
+            if result and result.html then
+                sample = " | htmlBytes=" .. tostring(#result.html)
+                    .. " itemcolumn=" .. tostring(result.html:find("itemcolumn", 1, true) ~= nil)
+                    .. " itemhead=" .. tostring(result.html:find("itemhead", 1, true) ~= nil)
+                    .. " valueText=" .. tostring(result.html:find("Value", 1, true) ~= nil)
+                break
+            end
+        end
+        state.status, state.error = "failed", "Supreme HTML loaded but parser found only "
+            .. tostring(#entries) .. " items (need 300). Parsed: " .. table.concat(parsed, ", ") .. sample
         return false, state.error
     end
     local database, dbError = loadDatabase()
