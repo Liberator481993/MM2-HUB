@@ -136,14 +136,32 @@ local function loadDatabase()
     end
     return data
 end
+local function displayName(kind, item)
+    if kind == "Pet" then return clean(item.Name) end
+    local name = clean(item.ItemName or item.Name)
+    local itemType = clean(item.ItemType)
+    if itemType ~= "" and not name:lower():match("%s" .. itemType:lower() .. "$") then
+        name = name .. " " .. itemType
+    end
+    return name
+end
 local function buildMapping(entries, database)
     local dbByCategory = {}
     local function add(kind, id, item)
         local name = kind == "Pet" and item.Name or (item.ItemName or item.Name)
         if not name then return end
+        local candidate = {kind=kind, id=tostring(id), item=item, name=tostring(name)}
         local key = norm(name)
         dbByCategory[key] = dbByCategory[key] or {}
-        table.insert(dbByCategory[key], {kind=kind, id=tostring(id), item=item, name=tostring(name)})
+        table.insert(dbByCategory[key], candidate)
+        if kind ~= "Pet" then
+            local base = splitName(name)
+            if norm(base) ~= key then
+                local alias = norm(base)
+                dbByCategory[alias] = dbByCategory[alias] or {}
+                table.insert(dbByCategory[alias], candidate)
+            end
+        end
     end
     for id, item in pairs(database.Item or {}) do if type(item)=="table" then add("Item", id, item) end end
     for id, item in pairs(database.Pets or {}) do if type(item)=="table" then add("Pet", id, item) end end
@@ -186,8 +204,7 @@ local function buildMapping(entries, database)
         end
         if #matches == 1 then
             local candidate = matches[1]
-            local display = candidate.kind == "Pet" and candidate.item.Name or
-                (clean(candidate.item.ItemName or candidate.item.Name) .. (candidate.item.ItemType and (" " .. candidate.item.ItemType) or ""))
+            local display = displayName(candidate.kind, candidate.item)
             put(display, entry.value, entry.tier, category, candidate.id)
             if base ~= display then put(base, entry.value, entry.tier, category, candidate.id) end
             mapped[candidate.kind .. ":" .. candidate.id] = nameMap[norm(display)]
@@ -315,7 +332,7 @@ function Engine.GetInventory()
                     if type(record)=="table" then
                         local item = (kind=="Pet" and dbPets or dbItems)[itemKey]
                         if item then
-                            local name = kind=="Pet" and item.Name or clean(item.ItemName or item.Name) .. (item.ItemType and (" " .. item.ItemType) or "")
+                            local name = displayName(kind, item)
                             local qty = parseQuantity(record.Amount)
                             local value, tier, meta = Engine.GetValueByName(name)
                             result[#result+1] = {itemName=name, qty=qty, value=value, tier=tier, category=meta and meta.category}
