@@ -189,6 +189,7 @@ local function buildMapping(entries, database)
             local display = candidate.kind == "Pet" and candidate.item.Name or
                 (clean(candidate.item.ItemName or candidate.item.Name) .. (candidate.item.ItemType and (" " .. candidate.item.ItemType) or ""))
             put(display, entry.value, entry.tier, category, candidate.id)
+            if base ~= display then put(base, entry.value, entry.tier, category, candidate.id) end
             mapped[candidate.kind .. ":" .. candidate.id] = nameMap[norm(display)]
         end
     end
@@ -246,7 +247,7 @@ function Engine.Load(force)
     if not database then state.status, state.error = "failed", dbError return false, dbError end
     local newMapped, newNames = buildMapping(entries, database)
     local count = 0
-    for _ in pairs(newMapped) do count=count+1 end
+    for _, mappedEntry in pairs(newMapped) do if type(mappedEntry) == "table" then count=count+1 end end
     if count < 300 then
         state.status, state.error = "failed", "Only "..count.." exact MM2 records mapped; refusing guessed values"
         return false, state.error
@@ -259,6 +260,7 @@ end
 
 function Engine.GetValueByName(name)
     local entry = byName[norm(name)]
+    if entry == false then return nil, "ambiguous name" end
     if not entry then
         local base, kind = splitName(name)
         local candidates = byName[norm(base)]
@@ -277,7 +279,7 @@ function Engine.GetItemDatabase()
         pets="Pets", misc="Misc"
     }
     for key, entry in pairs(values) do
-        if type(entry) == "table" and not seen[key] then
+        if type(entry) == "table" and tonumber(entry.value) and tonumber(entry.value) > 0 and not seen[key] then
             seen[key] = true
             out[#out+1] = {
                 name=entry.name, cat=categoryNames[entry.category] or entry.category,
