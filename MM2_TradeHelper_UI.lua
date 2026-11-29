@@ -1743,7 +1743,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local c3 = card(sc, 12)
     	local cd = dropdown(row(c3, "Default currency", nil, 130), CurrencyOrder, S.currency, function(v) setCurrency(v) end, 130)
     	currencyDDs[#currencyDDs + 1] = cd
-    	dropdown(row(c3, "Valuation system", "Used by Calculator and Checker", 150), Systems, S.system, function(v)
+    	dropdown(row(c3, "Valuation system", "Used by trade overlay, Calculator and Checker", 150), Systems, S.system, function(v)
             S.system = v; save(); Bridge.SetValuationSystem(v); Bus.fire("values")
         end, 150)
     	label(c3, "Price sources are configured in Trade Helper.", 10, "sub", F.R)
