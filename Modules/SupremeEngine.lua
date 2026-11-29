@@ -280,10 +280,15 @@ local function loadDatabase()
     local module = folder and folder:FindFirstChild("Sync")
     if not module then return nil, "ReplicatedStorage.Database.Sync missing" end
     local ok, data = pcall(require, module)
-    if not ok or type(data) ~= "table" or type(data.Item) ~= "table" then
+    if not ok or type(data) ~= "table" then
         return nil, "Database.Sync unavailable: " .. tostring(data)
     end
-    return data
+    local items = type(data.Item) == "table" and data.Item
+        or (type(data.Weapons) == "table" and data.Weapons or nil)
+    if not items then
+        return nil, "Database.Sync has neither Item nor Weapons table"
+    end
+    return {Item=items, Pets=type(data.Pets) == "table" and data.Pets or {}}
 end
 local function displayName(kind, item)
     if kind == "Pet" then return clean(item.Name) end
@@ -367,9 +372,14 @@ local function buildMapping(entries, database)
             local display = displayName(candidate.kind, candidate.item)
             put(display, entry.value, entry.tier, category, candidate.id)
             if base ~= display then put(base, entry.value, entry.tier, category, candidate.id) end
-            local mappedEntry = nameMap[norm(display)]
+            -- Keep an ID-specific mapping even when a shared display name is
+            -- ambiguous (most importantly: normal vs Chroma variants).
+            local mappedEntry = {
+                name=display, value=entry.value, tier=entry.tier,
+                category=category, dbKey=candidate.id, chroma=chroma
+            }
             mapped[candidate.kind .. ":" .. candidate.id] = mappedEntry
-            local image = assetId(candidate.item.Image)
+            local image = assetId(candidate.item.Image or candidate.item.ImageId or candidate.item.ImageID)
             if image and type(mappedEntry) == "table" then
                 local imageKey = image .. "|" .. tostring(chroma)
                 local previous = imageMap[imageKey]
@@ -678,7 +688,13 @@ function Engine.GetInventory()
                         or clean(record.ItemName or record.DisplayName or record.Name or itemKey)
                     if name == "" then name = "Unknown item (" .. tostring(itemKey) .. ")" end
                     local quantity = parseQuantity(record.Amount or record.amount or record.Quantity or 1)
-                    local value, tier, meta = Engine.GetValueByName(name)
+                    local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(itemKey)]
+                    local value, tier, meta
+                    if type(direct) == "table" then
+                        value, tier, meta = direct.value, direct.tier, direct
+                    else
+                        value, tier, meta = Engine.GetValueByName(name)
+                    end
                     if typeof(record.Frame) == "Instance" and record.Frame:IsA("GuiObject") then
                         applyValueBadge(record.Frame, value, quantity, tier)
                     end
