@@ -2,28 +2,23 @@
 -- Captures runtime failures and displays them in PlayerGui when possible.
 local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     --[[
-        MM2 TRADE HELPER  ·  UI PROTOTYPE v0.1
-        Standalone Luau file for executors (Arceus X / Delta). No Studio, no Rojo.
-        Run:  loadstring(game:HttpGet("<raw url>"))()   or paste the file directly.
-    
-        WHAT IS REAL IN THIS BUILD
-          * the whole shell: window, drag, minimize to floating button, sidebar, tab transitions
-          * Calculator, Trade Checker math (WIN / FAIR / LOSE), Inventory / Database search + sort + filters
-          * Settings: theme, accent, UI scale, transparency, animations, notifications, currency, sidebar mode
-            (saved to MM2TradeHelper_config.json if the executor supports writefile)
-    
-        WHAT IS DEMO
-          * all item values, inventory, trade history and "trade in progress" are SAMPLE DATA
-          * anything not connected to game logic carries a DEMO / SAMPLE badge (can be hidden in Settings)
-    
-        HOW TO CONNECT REAL LOGIC LATER (no UI changes needed)
-          Everything reads data through the `Bridge` table below (also exposed as getgenv().MM2TH.Bridge):
-            Bridge.GetItemDB()      -> array of {name, cat, rarity, value, demand, trend, trendG, origin}
-            Bridge.GetInventory()   -> array of {itemName, qty}
-            Bridge.GetHistory()     -> array of {date, give={{name,qty}}, get={{name,qty}}, giveV, getV}
-            Bridge.GetSample(i)     -> {theirs={{name,qty}}, mine={{name,qty}}}   (Trade Checker slot)
-            Bridge.UpdateDatabase(done)  -> refresh prices, then call done(true)
-          After changing data call getgenv().MM2TH.Bus.fire("values") (or "inventory") to re-render pages.
+        MM2 TRADE HELPER  ·  LIVE ENGINE BUILD
+        Standalone Luau for Arceus X / Delta. No Studio or Rojo workflow.
+        Run through MM2_TradeHelper_LiveLoader.lua.
+
+        LIVE IN THIS BUILD
+          * Supreme Values fetch + exact mapping to ReplicatedStorage.Database.Sync
+          * InventoryModule inventory scan, duplicate quantities and current inventory totals
+          * TradeGUI / TradeGUI_Phone offer scan with Chroma-aware image matching
+          * WIN / FAIR / LOSE comparison; unknown-value items are explicitly flagged
+          * 15-minute price refresh and 1.5-second active-trade polling
+
+        NOT CONNECTED YET
+          * persistent trade history, historical statistics, export, and some notifications
+          * unknown or ambiguous items are never assigned guessed prices
+
+        Bridge is exposed as getgenv().MM2TH.Bridge. It provides live item database,
+        inventory, active trade sample, and price refresh methods.
         PC: RightShift hides / shows the window.
     ]]
     
@@ -125,7 +120,6 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local RarityRank = { Common = 0, Uncommon = 1, Rare = 2, Legendary = 3, Unique = 4, Godly = 5, Chroma = 6, Ancient = 7, Vintage = 8, Pet = 2 }
     local Boost = { Godly = 0.04, Ancient = 0.08, Chroma = 0.06, Vintage = 0.10, Unique = 0.05 }
     local DB, DBIndex = {}, {}
-    local DemoInventory, DemoTrades, DemoHistory = {}, {}, {}
 
     local Currencies = { Value = { rate = 1, pre = "", suf = " V" } }
     local CurrencyOrder = { "Value" }
