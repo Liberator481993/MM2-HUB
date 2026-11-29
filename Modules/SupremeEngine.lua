@@ -983,6 +983,14 @@ function Engine.SelfTest()
     assert(parseCategory("godlies", fixtureHtml, fixtureItems) == 1
         and fixtureItems[1].name == "MM2TH Fixture Knife"
         and fixtureItems[1].value == 123, "Supreme HTML card parser failed")
+    local imageFixtureItems = {}
+    local imageFixture = [=[<div class="card"><img src="/media/mm2godlies/fixture.png" alt="MM2TH Fixture Gun"><div class="itemhead">MM2TH Fixture Gun</div><span>Value - 321</span></div>]=]
+    assert(parseCategory("godlies", imageFixture, imageFixtureItems) == 1
+        and imageFixtureItems[1].value == 321, "Supreme image-path card parser failed")
+    assert(Engine.SetValuationSystem("Rarity Weighted") and state.valueMode == "Rarity Weighted",
+        "valuation mode setter failed")
+    assert(Engine.SetValuationSystem("Supreme Values") and state.valueMode == "Supreme Values",
+        "valuation mode reset failed")
     return true
 end
 local selfTestOk, selfTestError = pcall(Engine.SelfTest)
