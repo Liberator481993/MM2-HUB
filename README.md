@@ -5,7 +5,7 @@ Mobile-first MM2 Trade Helper for Arceus X / Delta. No Roblox Studio or Rojo wor
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129-player-totals-01"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129-player-totals-02"))()
 ```
 
 The loader fetches the UI and the live Supreme Values engine from the same branch.
@@ -17,7 +17,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - Values are matched against `ReplicatedStorage.Database.Sync` (`Item` or `Weapons`, plus `Pets`) using item name, item type, rarity, year and Chroma flag. Normal and Chroma variants remain separate by internal item ID; image IDs are an additional trade-tile lookup.
 - Ambiguous matches are left unvalued instead of guessing.
 - Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, the in-app inventory list updates automatically, native inventory tiles receive value badges when their GUI structure is recognized, and unmatched items remain visible as `Без цены`.
-- The native MM2 player list shows each online player's Supreme Total Value beside their name/level. The same engine reads the inventory returned by MM2's own `Remotes.Extras.GetFullInventory` profile request, including `Weapons.Owned`, `Pets.Owned`, unique weapons and Evolution stages. Duplicate quantities are multiplied. Visible player rows are scanned one at a time, cached for 90 seconds (90-second cache), and retried after a 25-second cooldown.
+- The native MM2 player list shows each online player's Supreme Total Value beside their name/level. The same engine reads the inventory returned by MM2's own `Remotes.Extras.GetFullInventory` profile request, including `Weapons.Owned`, `Pets.Owned`, unique weapons and Evolution stages. Duplicate quantities are multiplied. Visible player rows are scanned one at a time, cached for 90 seconds (90-second cache), and retried after a 25-second cooldown. The player total uses the same valuation mode as Trade Checker; changing between Supreme Values and Rarity Weighted recalculates cached totals immediately.
 - Unknown item prices are never guessed or counted as known value: when some items are unmapped, the badge shows a lower-bound total (`≥`); if no price is known it shows `N/A`, and if MM2 does not return the profile inventory it also shows `N/A`.
 - Opening an MM2 player profile also adds the same Supreme value badges to recognized inventory item tiles.
 - Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, the Trade Checker and helper preview follow live offer changes, and the helper polls for trade changes every 1.5 seconds. The selected Rarity Weighted mode is also applied to the native trade summary.
