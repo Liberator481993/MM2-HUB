@@ -798,6 +798,10 @@ function Engine.GetInventory()
     end
     scanNode(data.Weapons, "Item")
     scanNode(data.Pets, "Pet")
+    table.sort(result, function(a, b)
+        if a.itemName ~= b.itemName then return a.itemName < b.itemName end
+        return a.qty < b.qty
+    end)
     state.inventory = {items=result, total=total, known=known, unknown=unknown, count=known+unknown}
     return result
 end
