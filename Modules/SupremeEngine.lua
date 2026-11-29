@@ -310,7 +310,9 @@ local function displayName(kind, item)
     if kind == "Pet" then return clean(item.Name or item.ItemName) end
     local name = clean(item.ItemName or item.Name)
     local chromaFlag = item.Chroma
-    local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true" or tostring(chromaFlag) == "1"
+    local rarity = clean(item.Rarity):lower()
+    local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true"
+        or tostring(chromaFlag) == "1" or rarity == "chroma"
     if isChroma and not name:lower():match("^chroma%s+") then name = "Chroma " .. name end
     local itemType = clean(item.ItemType)
     if itemType ~= "" and not name:lower():match("%s" .. itemType:lower() .. "$") then
@@ -978,6 +980,8 @@ function Engine.SelfTest()
     local base, kind, year = splitName("Swirly Gun (2021)")
     assert(base == "Swirly" and kind == "Gun" and year == "2021", "weapon variant parsing failed")
     assert(assetId("rbxassetid://123456789") == "123456789", "asset ID parsing failed")
+    assert(displayName("Item", {ItemName="Seer", Rarity="Chroma"}) == "Chroma Seer",
+        "Chroma rarity display-name normalization failed")
     local fixtureItems = {}
     local fixtureHtml = [=[<div class="itemcolumn"><div class="itemhead">MM2TH Fixture Knife</div><span>Value - 123</span><span>Origin - Test</span></div>]=]
     assert(parseCategory("godlies", fixtureHtml, fixtureItems) == 1
