@@ -283,7 +283,7 @@ function Engine.GetItemDatabase()
             seen[key] = true
             out[#out+1] = {
                 name=entry.name, cat=categoryNames[entry.category] or entry.category,
-                rarity=RARITY[entry.category] or "Unknown",
+                rarity=(entry.category == "chromas" and "Chroma") or RARITY[entry.category] or "Unknown",
                 value=tonumber(entry.value) or 0, tier=entry.tier,
                 demand="Unknown", trend="stable", trendG="▬",
                 origin="Supreme Values"
