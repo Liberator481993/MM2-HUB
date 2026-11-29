@@ -16,8 +16,8 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - The engine requires all 14 category pages to load and at least 300 parsed value entries; partial data is rejected.
 - Values are matched against `ReplicatedStorage.Database.Sync` using item name, item type, rarity, year, Chroma flag and, where available, Roblox asset image ID.
 - Ambiguous matches are left unvalued instead of guessing.
-- Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`.
-- Active trades are read from `TradeGUI` / `TradeGUI_Phone`; the UI polls for trade changes every 1.5 seconds.
+- Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; verified numeric values are shown on actual inventory item tiles.
+- Active trades are read from `TradeGUI` / `TradeGUI_Phone`; item badges and both-side totals are overlaid on the active trade UI, and the helper polls for trade changes every 1.5 seconds.
 - Supreme Values refresh automatically every 15 minutes.
 
 ## Current limitations
