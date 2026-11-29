@@ -141,6 +141,13 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local LiveEngine = genv.MM2TH_LiveEngine
     local Bridge = {}
     function Bridge.GetItemDB() return DB end
+    function Bridge.SetFairPercent(value)
+        if LiveEngine and type(LiveEngine.SetFairPercent) == "function" then
+            return LiveEngine.SetFairPercent(value)
+        end
+        return false
+    end
+    Bridge.SetFairPercent(S.fairPct)
     function Bridge.GetInventory()
         if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return {} end
         local items = LiveEngine.GetInventory()
@@ -1168,7 +1175,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local c4 = card(sc, 12)
     	toggle(row(c4, "Warn on unfair trades", nil, 50), S.warn, function(v) setting("warn", v) end)
     	slider(row(c4, "Warn when losing over", nil, 170), 0, 50, S.warnPct, 1, function(v) setting("warnPct", v) end, { fmt = function(v) return v .. "%" end })
-    	slider(row(c4, "Fair range ±", "Within this gap = FAIR", 170), 0, 15, S.fairPct, 1, function(v) S.fairPct = v; save(); Bus.fire("values") end, { fmt = function(v) return v .. "%" end })
+    	slider(row(c4, "Fair range ±", "Within this gap = FAIR", 170), 0, 15, S.fairPct, 1, function(v)
+            S.fairPct = v; save(); Bridge.SetFairPercent(v); Bus.fire("values")
+        end, { fmt = function(v) return v .. "%" end })
     	refresh()
     end
     
@@ -1469,8 +1478,10 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		clear(list)
     		local n = 0
     		local engineStatus = LiveEngine and LiveEngine.GetStatus() or nil
-    		if #Bridge.GetItemDB() > 0 then
-    			stamp.Text = "Supreme Values · " .. os.date("%H:%M:%S")
+    		if engineStatus and (engineStatus.updatedAtWall or 0) > 0 then
+    			local lastUpdate = os.date("%H:%M:%S", engineStatus.updatedAtWall)
+    			stamp.Text = "Цены обновлены · " .. lastUpdate
+    			if engineStatus.error then stamp.Text = stamp.Text .. " · ошибка обновления" end
     		elseif engineStatus and engineStatus.error then
     			stamp.Text = "Ошибка: " .. tostring(engineStatus.error)
     		elseif engineStatus and engineStatus.status == "loading" then
