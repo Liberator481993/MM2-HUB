@@ -3,7 +3,7 @@
 -- loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua"))()
 local genv = (getgenv and getgenv()) or _G
 local ROOT = "https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/"
-local CACHE_BUSTER = "?v=20261129e"
+local CACHE_BUSTER = "?v=20261129f"
 
 local function fetchAndCompile(path)
     local source = game:HttpGet(ROOT .. path .. CACHE_BUSTER)
