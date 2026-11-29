@@ -22,7 +22,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         PC: RightShift hides / shows the window.
     ]]
     
-    local VERSION = "v0.2 · LIVE ENGINE"
+    local VERSION = "v0.3 · LIVE ENGINE"
     
     local Players = game:GetService("Players")
     local TweenService = game:GetService("TweenService")
@@ -2100,6 +2100,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                         if LiveEngine and LiveEngine.GetStatus().status == "ready" then
                             if type(LiveEngine.RefreshInventoryTiles) == "function" then
                                 pcall(LiveEngine.RefreshInventoryTiles)
+                            end
+                            if type(LiveEngine.RefreshPlayerValueBadges) == "function" then
+                                pcall(LiveEngine.RefreshPlayerValueBadges)
                             end
                             local okInventory, inventory = pcall(Bridge.GetInventory)
                             if okInventory then
