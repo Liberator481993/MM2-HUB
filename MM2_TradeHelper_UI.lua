@@ -1222,9 +1222,13 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	render = function()
     		fill(giveList, giveTot, trade.mine); fill(getList, getTot, trade.theirs)
     		local give, get = sumList(trade.mine), sumList(trade.theirs)
+        local unknown = (trade.unknownMine or 0) + (trade.unknownTheirs or 0)
         if #trade.mine == 0 or #trade.theirs == 0 then
             vL.Text = "ОЖИДАНИЕ"; vL.TextColor3 = getColor("sub")
             vD.Text = "Открой окно обмена или нажми «Обновить обмен»"
+        elseif unknown > 0 then
+            vL.Text = "НЕПОЛНАЯ ОЦЕНКА"; vL.TextColor3 = getColor("warn")
+            vD.Text = "Не все предметы имеют цену — результат пока нельзя определить"
         elseif give == 0 and get == 0 then
             vL.Text = "НЕТ VALUE"; vL.TextColor3 = getColor("warn")
             vD.Text = "Предметы найдены, но числовые цены не сопоставлены"
@@ -1233,7 +1237,6 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
             vL.Text = v; vL.TextColor3 = getColor(VColor[v])
             vD.Text = diffText(diff, pct)
         end
-        local unknown = (trade.unknownMine or 0) + (trade.unknownTheirs or 0)
         tot.Text = "Отдаёшь " .. fmt(give) .. " · Получаешь " .. fmt(get) .. " · " .. S.system
             .. (unknown > 0 and (" · ⚠ без цены: " .. unknown) or "")
     end
