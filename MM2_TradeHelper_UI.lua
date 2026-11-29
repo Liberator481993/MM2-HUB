@@ -114,66 +114,22 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     end
     
     ------------------------------------------------------------------------ demo data  (PLACEHOLDER VALUES)
-    local RAW = {
-    	{ "Batwing", "Godlies", "Godly", 28 }, { "Seer", "Godlies", "Godly", 35 }, { "Luger", "Godlies", "Godly", 22 },
-    	{ "Heat", "Godlies", "Godly", 26 }, { "Blossom", "Godlies", "Godly", 30 }, { "Nebula", "Godlies", "Godly", 18 },
-    	{ "Eternal", "Godlies", "Godly", 60 }, { "Ice Dragon", "Godlies", "Godly", 45 }, { "Gingerblade", "Godlies", "Godly", 40 },
-    	{ "Icepiercer", "Godlies", "Godly", 32 },
-    	{ "Harvester", "Ancients", "Ancient", 250 }, { "Elderwood Scythe", "Ancients", "Ancient", 420 },
-    	{ "Elderwood Revolver", "Ancients", "Ancient", 380 }, { "Icebreaker", "Ancients", "Ancient", 210 },
-    	{ "Vampire's Edge", "Ancients", "Ancient", 160 },
-    	{ "Chroma Luger", "Chromas", "Chroma", 140 }, { "Chroma Seer", "Chromas", "Chroma", 165 },
-    	{ "Chroma Heat", "Chromas", "Chroma", 120 }, { "Chroma Fang", "Chromas", "Chroma", 95 },
-    	{ "Chroma Lightbringer", "Chromas", "Chroma", 300 }, { "Chroma Slasher", "Chromas", "Chroma", 85 },
-    	{ "Corrupt", "Vintage", "Vintage", 520 }, { "Prince", "Vintage", "Vintage", 340 },
-    	{ "Flames", "Vintage", "Vintage", 270 }, { "Splitter", "Vintage", "Vintage", 190 },
-    	{ "Pet Dragon", "Pets", "Legendary", 24 }, { "Pet Panda", "Pets", "Legendary", 12 },
-    	{ "Pet Fox", "Pets", "Rare", 6 }, { "Pet Cat", "Pets", "Rare", 5 }, { "Pet Bunny", "Pets", "Uncommon", 2 },
-    	{ "Gold Knife", "Uniques", "Unique", 75 }, { "Gem Gun", "Uniques", "Unique", 55 }, { "Candy Cane", "Uniques", "Unique", 38 },
-    }
-    local Cats = { "Godlies", "Ancients", "Chromas", "Vintage", "Pets", "Uniques" }
+    local Cats = { "Godlies", "Ancients", "Chromas", "Vintage", "Pets", "Uniques", "Legendaries", "Rares", "Uncommons", "Commons", "Misc" }
     local RarityColor = {
-    	Uncommon = Color3.fromRGB(120, 200, 120), Rare = Color3.fromRGB(96, 165, 250), Legendary = Color3.fromRGB(167, 139, 250),
-    	Unique = Color3.fromRGB(248, 113, 113), Godly = Color3.fromRGB(251, 146, 60), Chroma = Color3.fromRGB(34, 211, 238),
-    	Ancient = Color3.fromRGB(244, 114, 182), Vintage = Color3.fromRGB(250, 204, 21),
+        Common = Color3.fromRGB(180, 185, 196), Uncommon = Color3.fromRGB(120, 200, 120),
+        Rare = Color3.fromRGB(96, 165, 250), Legendary = Color3.fromRGB(167, 139, 250),
+        Unique = Color3.fromRGB(248, 113, 113), Godly = Color3.fromRGB(251, 146, 60),
+        Chroma = Color3.fromRGB(34, 211, 238), Ancient = Color3.fromRGB(244, 114, 182),
+        Vintage = Color3.fromRGB(250, 204, 21), Pet = Color3.fromRGB(126, 174, 166),
     }
-    local RarityRank = { Uncommon = 1, Rare = 2, Legendary = 3, Unique = 4, Godly = 5, Chroma = 6, Ancient = 7, Vintage = 8 }
+    local RarityRank = { Common = 0, Uncommon = 1, Rare = 2, Legendary = 3, Unique = 4, Godly = 5, Chroma = 6, Ancient = 7, Vintage = 8, Pet = 2 }
     local Boost = { Godly = 0.04, Ancient = 0.08, Chroma = 0.06, Vintage = 0.10, Unique = 0.05 }
-    local Origins = { Godlies = "Crates / trading", Ancients = "Limited events", Chromas = "Chroma crates", Vintage = "Legacy items", Pets = "Pet crates", Uniques = "Seasonal" }
-    local Demand = { "Low", "Medium", "High" }
-    local TrendG = { "▲", "▬", "▼" }
-    local TrendT = { "rising", "stable", "falling" }
-    
     local DB, DBIndex = {}, {}
-    for i, r in ipairs(RAW) do
-    	local it = {
-    		name = r[1], cat = r[2], rarity = r[3], value = r[4],
-    		demand = Demand[(i % 3) + 1], trendG = TrendG[((i * 7) % 3) + 1], trendT = TrendT[((i * 7) % 3) + 1], origin = Origins[r[2]],
-    	}
-    	DB[i] = it
-    	DBIndex[it.name] = it
-    end
-    
-    local DemoInventory = {
-    	{ "Harvester", 1 }, { "Chroma Luger", 1 }, { "Chroma Slasher", 1 }, { "Eternal", 1 }, { "Seer", 2 }, { "Batwing", 3 },
-    	{ "Heat", 1 }, { "Luger", 2 }, { "Icepiercer", 1 }, { "Ice Dragon", 1 }, { "Blossom", 1 }, { "Nebula", 2 },
-    	{ "Pet Panda", 1 }, { "Pet Dragon", 1 }, { "Gold Knife", 1 },
-    }
-    local DemoTrades = {
-    	{ theirs = { { "Chroma Seer", 1 }, { "Batwing", 2 } }, mine = { { "Harvester", 1 }, { "Heat", 1 } } },
-    	{ theirs = { { "Chroma Luger", 1 }, { "Eternal", 1 }, { "Nebula", 2 } }, mine = { { "Chroma Heat", 1 }, { "Ice Dragon", 2 } } },
-    	{ theirs = { { "Icebreaker", 1 }, { "Seer", 1 } }, mine = { { "Harvester", 1 } } },
-    }
-    -- Real trade history is not connected yet. Never display invented trades.
-    local DemoHistory = {}
+    local DemoInventory, DemoTrades, DemoHistory = {}, {}, {}
 
-    local Currencies = {
-    	Value = { rate = 1, pre = "", suf = " V" },
-    	USD = { rate = 0.12, pre = "$", suf = "" },     -- demo rate
-    	Robux = { rate = 15, pre = "", suf = " R$" },   -- demo rate
-    }
-    local CurrencyOrder = { "Value", "USD", "Robux" }
-    local Systems = { "Pure Value", "Rarity Weighted", "Supreme Value (soon)" }
+    local Currencies = { Value = { rate = 1, pre = "", suf = " V" } }
+    local CurrencyOrder = { "Value" }
+    local Systems = { "Pure Value", "Rarity Weighted", "Supreme Values" }
     local SourceOrder = { "Supreme Value", "MM2Values", "Community Avg", "Manual" }
     
     ------------------------------------------------------------------------ bus + bridge
@@ -187,21 +143,53 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     end
     function Bus.clear() Bus.l = {} end
     
-    local Bridge = {
-    	GetItemDB = function() return DB end,
-    	GetInventory = function() return DemoInventory end,
-    	GetHistory = function() return DemoHistory end,
-    	GetSample = function(i) return DemoTrades[i] end,
-    	UpdateDatabase = function(done) -- DEMO: simulates a refresh with small random price movement
-    		task.delay(1.4, function()
-    			for _, it in ipairs(DB) do
-    				it.value = math.max(1, math.floor(it.value * (0.95 + math.random() * 0.1) * 2 + 0.5) / 2)
-    			end
-    			done(true)
-    		end)
-    	end,
-    }
-    
+    local LiveEngine = genv.MM2TH_LiveEngine
+    local Bridge = {}
+    function Bridge.GetItemDB() return DB end
+    function Bridge.GetInventory()
+        if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return {} end
+        local items = LiveEngine.GetInventory()
+        local out = {}
+        for _, item in ipairs(items or {}) do out[#out+1] = { item.itemName, item.qty } end
+        return out
+    end
+    function Bridge.GetHistory() return {} end
+    function Bridge.GetSample()
+        if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return { theirs = {}, mine = {} } end
+        local trade = LiveEngine.GetTrade()
+        if not trade then return { theirs = {}, mine = {} } end
+        local function convert(items)
+            local out = {}
+            for _, item in ipairs(items or {}) do out[#out+1] = { item.name, item.qty or 1 } end
+            return out
+        end
+        return { theirs = convert(trade.theirs), mine = convert(trade.mine) }
+    end
+    function Bridge.UpdateDatabase(done)
+        task.spawn(function()
+            if not LiveEngine then
+                if done then done(false, "Live Supreme engine was not loaded") end
+                return
+            end
+            local callOk, loaded, loadError = pcall(function() return LiveEngine.Load(true) end)
+            local ok = callOk and loaded == true
+            if ok then
+                wipe(DB); wipe(DBIndex)
+                for _, item in ipairs(LiveEngine.GetItemDatabase()) do
+                    local copy = {
+                        name=item.name, cat=item.cat, rarity=item.rarity, value=item.value,
+                        demand=item.demand or "Unknown", trend=item.trend or "stable",
+                        trendG=item.trendG or "▬", origin=item.origin or "Supreme Values",
+                    }
+                    DB[#DB+1] = copy
+                    DBIndex[copy.name] = copy
+                end
+                Bus.fire("values"); Bus.fire("inventory")
+            end
+            if done then done(ok, ok and nil or (loadError or loaded or "Supreme Values load failed")) end
+        end)
+    end
+
     ------------------------------------------------------------------------ value helpers
     local function groupDigits(n)
     	local out = tostring(n):reverse():gsub("(%d%d%d)", "%1,")
@@ -1018,12 +1006,12 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	hlist(st, 6)
     	local dot = new("Frame", { Size = UDim2.fromOffset(8, 8), BackgroundColor3 = SEM.good, BorderSizePixel = 0 }, st)
     	corner(dot, 4)
-    	label(st, "SYSTEM READY", 10, SEM.good, F.B, { AutomaticSize = XA, Size = UDim2.new(0, 0, 1, 0), TextWrapped = false })
+    	label(st, "LIVE DATA ENGINE", 10, SEM.good, F.B, { AutomaticSize = XA, Size = UDim2.new(0, 0, 1, 0), TextWrapped = false })
     	label(hero, "MM2 Trade Helper", 20, "text", F.B)
-    	label(hero, "Тестовая версия · связь с игрой ещё не подключена", 11, "sub", F.M)
+    	label(hero, "Supreme Values · live inventory and trade bridge", 11, "sub", F.M)
     	local tags = box(hero, UDim2.new(1, 0, 0, 18))
     	hlist(tags, 6)
-    	U.badge(tags, "ИНТЕРФЕЙС " .. VERSION, "accent"); U.demoBadge(tags, "ТЕСТОВЫЕ ДАННЫЕ")
+    	U.badge(tags, "SUPREME VALUES", "accent"); U.badge(tags, "LIVE BRIDGE", "good")
     
     	local gs = grid(sc, 125, 70, 8)
     	local sItems = U.stat(gs, "ITEMS", "▤")
@@ -1037,7 +1025,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		U.button(qa, q[1], "soft", function() Nav.go(q[2]) end)
     	end
     
-    	title(sc, "Modules", "UI ONLY")
+    	title(sc, "Modules", "LIVE BRIDGE")
     	local mc = card(sc, 12)
     	local mods = {
     		{ "helper", "Trade Helper overlay", "Item info and notifications in trades" },
@@ -1051,7 +1039,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		toggle(r, S.modules[m[1]], function(v) S.modules[m[1]] = v; save(); Bus.fire("modules") end)
     	end
     
-    	title(sc, "Recent trades", "SAMPLE")
+    	title(sc, "Recent trades")
     	local rc = box(sc, UDim2.new(1, 0, 0, 0), { AutomaticSize = YA })
     	vlist(rc, 6)
     
@@ -1075,19 +1063,19 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local function buildHelper(sc)
     	local card, title, row, toggle, dropdown, slider = U.card, U.title, U.row, U.toggle, U.dropdown, U.slider
     
-    	title(sc, "Live preview", "SAMPLE")
+    	title(sc, "Live preview")
     	local pv = card(sc, 12)
     	local cap = label(pv, "", 10, "sub", F.M)
     	local ov = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = YA, BorderSizePixel = 0 }, pv)
     	corner(ov, 10); bind(ov, "BackgroundColor3", "card2"); pad(ov, 10); vlist(ov, 4)
-    	label(ov, "TRADE WITH  Player123", 10, "sub", F.B)
+    	label(ov, "АКТИВНОЕ ОКНО ОБМЕНА", 10, "sub", F.B)
     	local lines = {}
     	for i = 1, 3 do lines[i] = label(ov, "", 12, "text", F.M, { Size = UDim2.new(1, 0, 0, 16), TextTruncate = AT_END, TextWrapped = false }) end
     	local sum = label(ov, "", 13, SEM.warn, F.B)
     	local warnL = label(ov, "", 11, SEM.bad, F.B)
     
     	local function refresh()
-    		local t = Bridge.GetSample(1)
+    		local t = Bridge.GetSample()
     		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
     		local m = mergeList(t.theirs)
     		for i = 1, 3 do
@@ -1165,8 +1153,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     ------------------------------------------------ Trade Checker
     local function buildChecker(sc)
     	local card, title = U.card, U.title
-    	local idx = 1
-    	local trade = deepCopy(Bridge.GetSample(1))
+	local trade = deepCopy(Bridge.GetSample())
     
     	local vc = card(sc, 14)
     	local top = box(vc, UDim2.new(1, 0, 0, 56))
@@ -1183,12 +1170,14 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local btns = box(sc, UDim2.new(1, 0, 0, 32))
     	hlist(btns, 8)
     	local render
-    	U.button(btns, "Next sample", "soft", function()
-    		idx = (idx % #DemoTrades) + 1
-    		trade = deepCopy(Bridge.GetSample(idx)); render()
-    	end, UDim2.fromOffset(104, 30))
+	U.button(btns, "Refresh trade", "soft", function()
+		trade = deepCopy(Bridge.GetSample()); render()
+	end, UDim2.fromOffset(104, 30))
     	U.button(btns, "Clear", "ghost", function() trade = { theirs = {}, mine = {} }; render() end, UDim2.fromOffset(70, 30))
-    	U.demoButton(btns, "Auto-detect", "ghost", UDim2.fromOffset(104, 30))
+    	U.button(btns, "Auto-detect", "ghost", function()
+		trade = deepCopy(Bridge.GetSample()); render()
+		if #trade.mine == 0 and #trade.theirs == 0 then U.toast("Активное окно обмена не найдено", "warn", true) end
+	end, UDim2.fromOffset(104, 30))
     
     	local sp, spRec = U.split(sc)
     	local function side(titleText)
@@ -1237,7 +1226,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local sTop = box(sum, UDim2.new(1, 0, 0, 44))
     	local big = label(sTop, "", 24, "text", F.B, { Size = UDim2.new(1, -96, 0, 30), TextWrapped = false })
     	local sub = label(sTop, "", 11, "sub", F.M, { Size = UDim2.new(1, -96, 0, 14), Position = UDim2.fromOffset(0, 30), TextWrapped = false })
-    	rightAnchor(U.demoButton(sTop, "Refresh", "ghost", UDim2.fromOffset(84, 28)))
+    	rightAnchor(U.button(sTop, "Refresh", "ghost", function() Bridge.GetInventory(); Bus.fire("inventory") end, UDim2.fromOffset(84, 28)))
     
     	U.search(sc, "Search inventory…", function(t) q = t:lower(); Bus.fire("invfilter") end)
     	local srow = box(sc, UDim2.new(1, 0, 0, 28))
@@ -1384,7 +1373,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local hc = card(sc, 12)
     	local ht = box(hc, UDim2.new(1, 0, 0, 36))
     	local count = label(ht, "", 13, "text", F.B, { Size = UDim2.new(1, -120, 0, 18), TextWrapped = false })
-    	local stamp = label(ht, "Sample data · not live", 10, "sub", F.M, { Size = UDim2.new(1, -120, 0, 14), Position = UDim2.fromOffset(0, 20), TextWrapped = false })
+    	local stamp = label(ht, "Ожидание загрузки Supreme Values…", 10, "sub", F.M, { Size = UDim2.new(1, -120, 0, 14), Position = UDim2.fromOffset(0, 20), TextWrapped = false })
     	local upd = rightAnchor(U.button(ht, "Update", "primary", nil, UDim2.fromOffset(100, 30)))
     	local bar = new("Frame", { Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0 }, hc)
     	corner(bar, 2); bind(bar, "BackgroundColor3", "card2")
@@ -1398,9 +1387,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		tween(fill, { Size = UDim2.new(1, 0, 1, 0) }, 1.4, Enum.EasingStyle.Sine)
     		Bridge.UpdateDatabase(function(ok)
     			busy = false; upd.Text = "Update"
-    			stamp.Text = "Simulated update · just now"
+    			stamp.Text = ok and ("Supreme Values · " .. os.date("%H:%M:%S")) or ("Ошибка: " .. tostring(loadError or loaded or "unknown"))
     			Bus.fire("values")
-    			U.toast(ok and "Database refreshed (demo prices moved slightly)" or "Update failed", ok and "good" or "bad", true)
+    			U.toast(ok and "Supreme Values обновлены" or ("Не удалось загрузить цены: " .. tostring(loadError or loaded or "unknown")), ok and "good" or "bad", true)
     		end)
     	end)
     
@@ -1496,7 +1485,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local sAvg = U.stat(sg, "AVG / TRADE", "∑")
     	local sBest = U.stat(sg, "BEST TRADE", "▲")
     
-    	title(sc, "Inventory value · 7 days", "SAMPLE")
+    	title(sc, "Inventory value · current scan")
     	local ch = card(sc, 14)
     	local delta = label(ch, "", 12, SEM.good, F.B)
     	local area = box(ch, UDim2.new(1, 0, 0, 130))
@@ -1511,7 +1500,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		label(area, days[i], 9, "sub", F.M, { Size = UDim2.new(1 / n, 0, 0, 14), Position = UDim2.new((i - 1) / n, 0, 1, -14), TextXAlignment = CENTER, TextWrapped = false })
     	end
     
-    	title(sc, "Win / Fair / Lose", "SAMPLE")
+    	title(sc, "Win / Fair / Lose")
     	local wc = card(sc, 12)
     	local seg = box(wc, UDim2.new(1, 0, 0, 10))
     	local segs = {}
@@ -1526,7 +1515,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local tops = box(tc, UDim2.new(1, 0, 0, 0), { AutomaticSize = YA })
     	vlist(tops, 8)
     
-    	local series = { 1210, 1260, 1245, 1330, 1310, 1405, 0 }
+    	local series = { 0, 0, 0, 0, 0, 0, 0 }
     	local function render()
     		local hist = Bridge.GetHistory()
     		local pl, best, w, fa, lo = 0, -1e9, 0, 0, 0
@@ -1637,7 +1626,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	title(sc, "About")
     	local c4 = card(sc, 12)
     	label(c4, "MM2 Trade Helper · UI prototype " .. VERSION, 12, "text", F.B)
-    	label(c4, "Values and inventory are sample data; trade history stays empty until real trade detection is connected. PC: press RightShift to hide or show the window.", 11, "sub", F.R)
+    	label(c4, "Цены загружаются из Supreme Values. Инвентарь и активный обмен читаются из MM2. История трейдов пока не записывается. PC: RightShift — скрыть или показать окно.", 11, "sub", F.R)
     	local br = box(c4, UDim2.new(1, 0, 0, 32))
     	hlist(br, 8)
     	U.button(br, "Reset settings", "ghost", function() U.resetAll() end, UDim2.fromOffset(110, 30))
@@ -1796,6 +1785,22 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     ------------------------------------------------------------------------ start
     genv.MM2TH = { Bridge = Bridge, Bus = Bus, State = S, Notify = U.toast, Destroy = U.destroy, Version = VERSION }
+    if LiveEngine then
+        task.spawn(function()
+            Bridge.UpdateDatabase(function(ok, err)
+                if ok then
+                    U.toast("Supreme Values загружены · " .. tostring(#DB) .. " предметов", "good", true)
+                else
+                    U.toast("Ошибка загрузки Supreme Values: " .. tostring(err), "bad", true)
+                end
+                Bus.fire("values"); Bus.fire("inventory")
+            end)
+        end)
+    else
+        task.delay(1, function()
+            U.toast("Live engine не загружен — запустите через Live Loader", "bad", true)
+        end)
+    end
     applyTransparency()
     layout()
     Nav.go("Dashboard")
