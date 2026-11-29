@@ -19,6 +19,9 @@ local RARITY = {
     godlies="Godly", legendaries="Legendary", rares="Rare",
     uncommons="Uncommon", commons="Common", pets="Pet", misc="Misc"
 }
+local RARITY_BOOST = {
+    Godly=0.04, Ancient=0.08, Chroma=0.06, Vintage=0.10, Unique=0.05
+}
 local BASE = "https://supremevalues.com/mm2/"
 local player = Players.LocalPlayer
 local state = {
@@ -917,8 +920,7 @@ local function scanOffer(offer)
             local calculationValue = value
             if state.valueMode == "Rarity Weighted" then
                 local rarity = meta and (meta.category == "chromas" and "Chroma" or RARITY[meta.category])
-                local boosts = {Godly=0.04, Ancient=0.08, Chroma=0.06, Vintage=0.10, Unique=0.05}
-                calculationValue = value * (1 + (boosts[rarity] or 0))
+                calculationValue = value * (1 + (RARITY_BOOST[rarity] or 0))
             end
             total = total + calculationValue * quantity
             known = known + quantity
