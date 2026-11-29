@@ -5,7 +5,7 @@ Mobile-first MM2 Trade Helper for Arceus X / Delta. No Roblox Studio or Rojo wor
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129h"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua?v=20261129i"))()
 ```
 
 The loader fetches the UI and the live Supreme Values engine from the same branch.
@@ -13,7 +13,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 ## Live data pipeline
 
 - Supreme Values pages are fetched from `https://supremevalues.com/mm2/`.
-- The engine fetches the 14 Supreme category pages, parses item rows from their image-path delimiters (with HTML-layout fallbacks), and keeps every exact item match it can verify. Unknown or ambiguous items stay unvalued instead of blocking all successfully matched prices.
+- The engine fetches the 11 tradable Supreme value categories, parses item rows from their image-path delimiters (with HTML-layout fallbacks), and keeps every exact item match it can verify. Unknown or ambiguous items stay unvalued instead of blocking all successfully matched prices.
 - Values are matched against `ReplicatedStorage.Database.Sync` (`Item` or `Weapons`, plus `Pets`) using item name, item type, rarity, year and Chroma flag. Normal and Chroma variants remain separate by internal item ID; image IDs are an additional trade-tile lookup.
 - Ambiguous matches are left unvalued instead of guessing.
 - Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; duplicate quantities are counted, verified values are shown on item tiles, and unmatched items remain visible as `Без цены`.
