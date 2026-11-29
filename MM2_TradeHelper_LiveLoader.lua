@@ -2,6 +2,10 @@
 -- Run:
 -- loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua"))()
 local genv = (getgenv and getgenv()) or _G
+local previousEngine = genv.MM2TH_LiveEngine
+if previousEngine and type(previousEngine.Stop) == "function" then
+    pcall(previousEngine.Stop)
+end
 local ROOT = "https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/"
 local CACHE_BUSTER = "?v=20261129g"
 
