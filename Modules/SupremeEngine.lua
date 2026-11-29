@@ -291,8 +291,11 @@ local function loadDatabase()
     return {Item=items, Pets=type(data.Pets) == "table" and data.Pets or {}}
 end
 local function displayName(kind, item)
-    if kind == "Pet" then return clean(item.Name) end
+    if kind == "Pet" then return clean(item.Name or item.ItemName) end
     local name = clean(item.ItemName or item.Name)
+    local chromaFlag = item.Chroma
+    local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true" or tostring(chromaFlag) == "1"
+    if isChroma and not name:lower():match("^chroma%s+") then name = "Chroma " .. name end
     local itemType = clean(item.ItemType)
     if itemType ~= "" and not name:lower():match("%s" .. itemType:lower() .. "$") then
         name = name .. " " .. itemType
@@ -371,7 +374,11 @@ local function buildMapping(entries, database)
             local candidate = matches[1]
             local display = displayName(candidate.kind, candidate.item)
             put(display, entry.value, entry.tier, category, candidate.id)
-            if base ~= display then put(base, entry.value, entry.tier, category, candidate.id) end
+            -- A Chroma and its normal counterpart can share the same base
+            -- name; never publish the Chroma price under the normal alias.
+            if not chroma and base ~= display then
+                put(base, entry.value, entry.tier, category, candidate.id)
+            end
             -- Keep an ID-specific mapping even when a shared display name is
             -- ambiguous (most importantly: normal vs Chroma variants).
             local mappedEntry = {
