@@ -148,12 +148,12 @@ local function parseCategory(category, html, out)
     local function getName(card)
         local head = card:match([=[<[^>]-class=["'][^"']*itemhead[^"']*["'][^>]*>(.-)</[^>]+>]=])
         if head then
-            local name = textOf(head)
+            local name = textOf(head):gsub("^[%s|·•]+", ""):gsub("[%s|·•]+$", "")
             if name ~= "" then return name end
         end
         local chosen = ""
         for anchor in card:gmatch([=[<a[^>]*>(.-)</a>]=]) do
-            local candidate = textOf(anchor)
+            local candidate = textOf(anchor):gsub("^[%s|·•]+", ""):gsub("[%s|·•]+$", "")
             if candidate ~= "" and candidate:lower() ~= "view" then chosen = candidate end
         end
         if chosen ~= "" then return chosen end
@@ -167,7 +167,7 @@ local function parseCategory(category, html, out)
     local function parseCard(card)
         local body = textOf(card)
         local tier = body:match("Value%s*%-%s*([x×]%s*[%d,%.]+%s+T%d+%s+[%a]+)")
-        local rawValue = body:match("Value%s*%-%s*([%d][%d,%.]*)")
+        local rawValue = body:match("Value%s*%-%s*([%d][%d,%.]*[KkMm]?)")
         local value = not tier and parseNumber(rawValue) or nil
         if not value and not tier then
             value = parseNumber(card:match([=[data%-value=["']([^"']+)["']]=]))
