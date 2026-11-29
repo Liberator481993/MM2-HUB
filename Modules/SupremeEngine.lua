@@ -730,7 +730,8 @@ function Engine.GetInventory()
         local lookup = kind == "Pet" and dbPets or dbItems
         for itemKey, record in pairs(node) do
             if type(record) == "table" then
-                local item = lookup[itemKey]
+                local item = lookup[itemKey] or lookup[tostring(itemKey)]
+                if not item and tonumber(itemKey) then item = lookup[tonumber(itemKey)] end
                 local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(itemKey)]
                 local hasRecordFields = record.Amount ~= nil or record.amount ~= nil
                     or record.Quantity ~= nil or record.Frame ~= nil
