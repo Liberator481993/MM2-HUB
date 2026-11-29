@@ -32,6 +32,7 @@ local state = {
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
 local stopped = false
 local playerInventoryCache, playerInventoryBusy, playerInventoryLastAttempt, playerInventoryErrors = {}, {}, {}, {}
+local playerInventoryQueue, playerInventoryQueued, playerInventoryQueueRunning = {}, {}, false
 
 local function clean(v)
     return tostring(v or ""):gsub("[%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -696,6 +697,125 @@ local function applyValueBadge(tile, value, quantity, tier)
     end
 end
 
+
+local function formatCompactValue(value)
+    local number = math.max(0, tonumber(value) or 0)
+    local function compact(n)
+        return string.format("%.1f", n):gsub("%.0$", "")
+    end
+    if number >= 1000000000 then return compact(number / 1000000000) .. "B" end
+    if number >= 1000000 then return compact(number / 1000000) .. "M" end
+    if number >= 1000 then return compact(number / 1000) .. "K" end
+    return formatValue(number)
+end
+
+local function getPlayerInventoryDisplayTotal(inventory)
+    local total = 0
+    for _, item in ipairs(inventory.items or {}) do
+        local value = tonumber(item.value)
+        if value and value > 0 then
+            local calculationValue = value
+            if state.valueMode == "Rarity Weighted" then
+                local rarity = item.category == "chromas" and "Chroma" or RARITY[item.category]
+                calculationValue = value * (1 + (RARITY_BOOST[rarity] or 0))
+            end
+            total = total + calculationValue * (tonumber(item.qty) or 1)
+        end
+    end
+    return total
+end
+
+function Engine.RefreshPlayerValueBadges()
+    if stopped then return 0 end
+    local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return 0 end
+
+    local roots, seenRoots, seenRows = {}, {}, {}
+    for _, node in ipairs(playerGui:GetDescendants()) do
+        if node:IsA("GuiObject") and node.Name:lower() == "leaderboard"
+            and not seenRoots[node] then
+            seenRoots[node] = true
+            roots[#roots+1] = node
+        end
+    end
+
+    local updated = 0
+    for _, root in ipairs(roots) do
+        if isVisible(root) then
+            for _, row in ipairs(root:GetDescendants()) do
+                if row:IsA("GuiObject") and row ~= root and not seenRows[row] then
+                    local targetPlayer = Players:FindFirstChild(row.Name)
+                    local actionButton = row:FindFirstChild("ActionButton", true)
+                    if targetPlayer and actionButton and isVisible(row) then
+                        seenRows[row] = true
+                        local anchor = row:FindFirstChild("PlayerLabel", true)
+                            or row:FindFirstChild("Level", true)
+                        local badge = row:FindFirstChild("__MM2TH_PlayerTotal")
+                        if not badge then
+                            badge = Instance.new("TextLabel")
+                            badge.Name = "__MM2TH_PlayerTotal"
+                            badge.BackgroundTransparency = 1
+                            badge.BorderSizePixel = 0
+                            badge.Font = Enum.Font.GothamMedium
+                            badge.TextSize = 9
+                            badge.TextXAlignment = Enum.TextXAlignment.Left
+                            badge.TextYAlignment = Enum.TextYAlignment.Center
+                            badge.TextWrapped = false
+                            badge.TextTruncate = Enum.TextTruncate.AtEnd
+                            badge.Text = "Σ ..."
+                            badge.ZIndex = math.max(2, row.ZIndex + 2)
+                            badge.Active = false
+                            badge.Selectable = false
+                            badge.Parent = row
+                        end
+
+                        if anchor and anchor:IsA("GuiObject") then
+                            local x = math.max(4, anchor.AbsolutePosition.X - row.AbsolutePosition.X)
+                            local y = anchor.AbsolutePosition.Y - row.AbsolutePosition.Y
+                                + anchor.AbsoluteSize.Y - 1
+                            local width = math.clamp(row.AbsoluteSize.X - x - 58, 58, 148)
+                            badge.Position = UDim2.fromOffset(x, math.max(0, y))
+                            badge.Size = UDim2.fromOffset(width, 12)
+                        else
+                            badge.Position = UDim2.new(0, 42, 1, -14)
+                            badge.Size = UDim2.new(0.55, -44, 0, 12)
+                        end
+
+                        local cacheKey = getPlayerCacheKey(targetPlayer)
+                        local cached = playerInventoryCache[cacheKey]
+                        local err = playerInventoryErrors[cacheKey]
+                        local color
+                        if cached then
+                            local total = getPlayerInventoryDisplayTotal(cached)
+                            local stale = os.clock() - (cached.cachedAt or 0) >= PLAYER_INVENTORY_CACHE_SECONDS
+                            local prefix = stale and "~" or ""
+                            if (tonumber(cached.unknown) or 0) > 0 then
+                                badge.Text = total > 0 and ("Σ " .. prefix .. "≥" .. formatCompactValue(total))
+                                    or "Σ ?"
+                                color = Color3.fromRGB(255, 195, 110)
+                            else
+                                badge.Text = "Σ " .. prefix .. formatCompactValue(total)
+                                color = Color3.fromRGB(105, 220, 180)
+                            end
+                        elseif err then
+                            badge.Text = "Σ —"
+                            color = Color3.fromRGB(165, 175, 195)
+                        else
+                            badge.Text = "Σ ..."
+                            color = Color3.fromRGB(145, 165, 195)
+                        end
+                        badge.TextColor3 = color
+                        badge.Visible = true
+                        updated = updated + 1
+                        queuePlayerInventory(targetPlayer)
+                    end
+                end
+            end
+        end
+    end
+    return updated
+end
+
 local function updateTradeSummary(parent, tradeData)
     if not parent or not parent:IsA("GuiObject") then return end
     local label = parent:FindFirstChild("__MM2TH_LiveTradeSummary")
@@ -867,8 +987,9 @@ local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount)
     else
         value, tier, meta = Engine.GetValueByName(name)
     end
-    local key = norm(name)
-    if key == "" then key = kind .. ":" .. tostring(id) end
+    -- Aggregate by the real MM2 item ID, not its display name: different IDs
+    -- can share a label and must never be merged accidentally.
+    local key = (kind == "Pet" and "Pet:" or "Item:") .. tostring(id)
     local existing = resultByName[key]
     if existing then
         existing.qty = existing.qty + amount
@@ -1037,6 +1158,45 @@ function Engine.GetPlayerInventory(target, force)
     playerInventoryErrors[cacheKey] = nil
     playerInventoryBusy[cacheKey] = nil
     return inventoryOrError
+end
+
+local function queuePlayerInventory(targetPlayer)
+    if stopped or not targetPlayer or targetPlayer.Parent ~= Players then return false end
+    local cacheKey = getPlayerCacheKey(targetPlayer)
+    local now = os.clock()
+    local cached = playerInventoryCache[cacheKey]
+    if cached and now - (cached.cachedAt or 0) < PLAYER_INVENTORY_CACHE_SECONDS then
+        return false
+    end
+    if playerInventoryBusy[cacheKey] or playerInventoryQueued[cacheKey] then return false end
+    if playerInventoryLastAttempt[cacheKey]
+        and now - playerInventoryLastAttempt[cacheKey] < PLAYER_INVENTORY_RETRY_SECONDS then
+        return false
+    end
+
+    playerInventoryQueued[cacheKey] = true
+    playerInventoryQueue[#playerInventoryQueue+1] = {
+        player=targetPlayer, key=cacheKey
+    }
+    if playerInventoryQueueRunning then return true end
+
+    playerInventoryQueueRunning = true
+    task.spawn(function()
+        while not stopped and #playerInventoryQueue > 0 do
+            local job = table.remove(playerInventoryQueue, 1)
+            if job then
+                playerInventoryQueued[job.key] = nil
+                if job.player and job.player.Parent == Players then
+                    pcall(Engine.GetPlayerInventory, job.player, false)
+                end
+            end
+            -- Serialize profile requests: opening a full server leaderboard
+            -- must not fire a burst of RemoteFunction calls.
+            task.wait(0.65)
+        end
+        playerInventoryQueueRunning = false
+    end)
+    return true
 end
 
 local function isVisible(object)
@@ -1224,6 +1384,37 @@ function Engine.SelfTest()
         "valuation mode setter failed")
     assert(Engine.SetValuationSystem("Supreme Values") and state.valueMode == "Supreme Values",
         "valuation mode reset failed")
+
+    -- Verify the same profile parser used by the live player-list scanner,
+    -- including duplicate counts, pets, unique items and unknown-value items.
+    local savedValues, savedNames, savedItems, savedPets = values, byName, dbItems, dbPets
+    local profileTestOk, profileTestError = pcall(function()
+        values, byName = {}, {}
+        values = {
+            ["Item:Seer"]={name="Seer Knife", value=10, category="godlies"},
+            ["Pet:Dog"]={name="Dog", value=5, category="pets"}
+        }
+        dbItems = {
+            Seer={ItemName="Seer", ItemType="Knife", Rarity="Godly"}
+        }
+        dbPets = {
+            Dog={Name="Dog", Rarity="Common"}
+        }
+        local profileInventory, profileError = buildPlayerInventory({
+            Weapons={Owned={Seer=2, Mystery=2}},
+            Pets={Owned={Dog=3}},
+            Uniques={{BaseItem="Seer"}}
+        })
+        assert(profileInventory and not profileError, "profile inventory fixture did not parse")
+        assert(profileInventory.total == 45, "profile duplicate/unique total calculation failed")
+        assert(profileInventory.known == 6 and profileInventory.unknown == 2,
+            "profile known/unknown item counts failed")
+        assert(profileInventory.count == 8 and profileInventory.status == "partial",
+            "profile inventory partial status failed")
+        assert(#profileInventory.items == 3, "profile inventory item aggregation failed")
+    end)
+    values, byName, dbItems, dbPets = savedValues, savedNames, savedItems, savedPets
+    assert(profileTestOk, "profile inventory self-test failed: " .. tostring(profileTestError))
     return true
 end
 local selfTestOk, selfTestError = pcall(Engine.SelfTest)
@@ -1231,6 +1422,8 @@ state.selfTestStatus = selfTestOk and "passed" or ("failed: " .. tostring(selfTe
 
 function Engine.Stop()
     stopped = true
+    for i = #playerInventoryQueue, 1, -1 do playerInventoryQueue[i] = nil end
+    for key in pairs(playerInventoryQueued) do playerInventoryQueued[key] = nil end
     for key in pairs(playerInventoryCache) do playerInventoryCache[key] = nil end
     for key in pairs(playerInventoryBusy) do playerInventoryBusy[key] = nil end
     for key in pairs(playerInventoryLastAttempt) do playerInventoryLastAttempt[key] = nil end
