@@ -26,7 +26,7 @@ local state = {
     status="idle", error=nil, updatedAt=0, duration=0, pages=0,
     entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
 }
-local values, byName, dbItems, dbPets = {}, {}, {}, {}
+local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
 local stopped = false
 
 local function clean(v)
@@ -34,6 +34,13 @@ local function clean(v)
 end
 local function norm(v)
     return string.lower(clean(v)):gsub("[^%w]", "")
+end
+local function assetId(v)
+    local s = tostring(v or "")
+    return s:match("rbxassetid://(%d+)")
+        or s:match("[?&]id=(%d+)")
+        or s:match("[?&][Aa]sset[Ii][Dd]=(%d+)")
+        or s:match("(%d%d%d%d%d+)")
 end
 local function parseNumber(v)
     if v == nil then return nil end
@@ -166,7 +173,7 @@ local function buildMapping(entries, database)
     for id, item in pairs(database.Item or {}) do if type(item)=="table" then add("Item", id, item) end end
     for id, item in pairs(database.Pets or {}) do if type(item)=="table" then add("Pet", id, item) end end
 
-    local mapped, nameMap = {}, {}
+    local mapped, nameMap, imageMap = {}, {}, {}
     local function put(name, value, tier, category, key)
         if not value and not tier then return end
         local n = norm(name)
@@ -207,10 +214,15 @@ local function buildMapping(entries, database)
             local display = displayName(candidate.kind, candidate.item)
             put(display, entry.value, entry.tier, category, candidate.id)
             if base ~= display then put(base, entry.value, entry.tier, category, candidate.id) end
-            mapped[candidate.kind .. ":" .. candidate.id] = nameMap[norm(display)]
+            local mappedEntry = nameMap[norm(display)]
+            mapped[candidate.kind .. ":" .. candidate.id] = mappedEntry
+            local image = assetId(candidate.item.Image)
+            if image and type(mappedEntry) == "table" then
+                imageMap[image .. "|" .. tostring(chroma)] = mappedEntry
+            end
         end
     end
-    return mapped, nameMap
+    return mapped, nameMap, imageMap
 end
 
 function Engine.Load(force)
@@ -262,14 +274,14 @@ function Engine.Load(force)
     end
     local database, dbError = loadDatabase()
     if not database then state.status, state.error = "failed", dbError return false, dbError end
-    local newMapped, newNames = buildMapping(entries, database)
+    local newMapped, newNames, newImages = buildMapping(entries, database)
     local count = 0
     for _, mappedEntry in pairs(newMapped) do if type(mappedEntry) == "table" then count=count+1 end end
     if count < 300 then
         state.status, state.error = "failed", "Only "..count.." exact MM2 records mapped; refusing guessed values"
         return false, state.error
     end
-    values, byName, dbItems, dbPets = newMapped, newNames, database.Item, database.Pets or {}
+    values, byName, byImage, dbItems, dbPets = newMapped, newNames, newImages, database.Item, database.Pets or {}
     state.status, state.pages, state.entries, state.mapped = "ready", pages, #entries, count
     state.updatedAt, state.duration = os.clock(), os.clock()-started
     return true
@@ -285,6 +297,21 @@ function Engine.GetValueByName(name)
     end
     if entry == false or not entry then return nil, "unmapped or ambiguous" end
     return entry.value, entry.tier, entry
+end
+
+function Engine.GetValueByTile(tile, name)
+    local container = tile and tile:FindFirstChild("Container")
+    local icon = container and container:FindFirstChild("Icon")
+    local tags = tile and tile:FindFirstChild("Tags")
+    local chromaTag = tags and tags:FindFirstChild("Chroma")
+    local isChroma = chromaTag ~= nil and chromaTag.Visible == true
+    local image = icon and assetId(icon.Image)
+    if image then
+        local imageEntry = byImage[image .. "|" .. tostring(isChroma)]
+        if imageEntry then return imageEntry.value, imageEntry.tier, imageEntry end
+    end
+    if isChroma then return nil, "unmapped chroma item" end
+    return Engine.GetValueByName(name)
 end
 
 function Engine.GetItemDatabase()
@@ -350,48 +377,100 @@ function Engine.GetInventory()
     return result
 end
 
-function Engine.GetTrade()
-    local gui = player and player:FindFirstChildOfClass("PlayerGui")
-    if not gui then return nil, "PlayerGui unavailable" end
-    local screen = gui:FindFirstChild("TradeGUI") or gui:FindFirstChild("TradeGUI_Phone")
-    if not screen or not screen.Enabled then state.trade=nil return nil, "No active trade" end
-    local trade = screen:FindFirstChild("Container", true) or screen
-    local yours = trade:FindFirstChild("YourOffer", true)
-    local theirs = trade:FindFirstChild("TheirOffer", true)
-    if not yours or not theirs then state.trade=nil return nil, "Trade offers not found" end
-    local function scanOffer(root)
-        local out, total, known, count = {}, 0, 0, 0
-        local seen = {}
-        for _, node in ipairs(root:GetDescendants()) do
-            if node.Name=="ItemName" then
-                local tile=node.Parent
-                while tile and tile~=root and not tile:FindFirstChild("Container") do tile=tile.Parent end
-                if tile and not seen[tile] then
-                    seen[tile]=true
-                    local label=node:FindFirstChild("Label", true) or node
-                    local name=label:IsA("TextLabel") and clean(label.Text) or ""
-                    if name~="" then
-                        local amountNode=tile:FindFirstChild("Amount", true)
-                        local qty=1
-                        if amountNode and amountNode:IsA("TextLabel") then
-                            local raw=clean(amountNode.Text):gsub("%s","")
-                            local n=raw:match("^[xX×]?(%d+)$") or raw:match("^(%d+)[xX×]$")
-                            qty=math.clamp(tonumber(n) or 1,1,1000000)
-                        end
-                        local value,tier,meta=Engine.GetValueByName(name)
-                        out[#out+1]={name=name,qty=qty,value=value,tier=tier,category=meta and meta.category}
-                        count=count+qty
-                        if value then total=total+value*qty known=known+qty end
+local function isVisible(object)
+    local current = object
+    while current and current:IsA("GuiObject") do
+        if not current.Visible then return false end
+        current = current.Parent
+    end
+    if current and current:IsA("ScreenGui") then return current.Enabled end
+    return current ~= nil
+end
+local function findTradeGui()
+    local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return nil end
+    for _, guiName in ipairs({"TradeGUI", "TradeGUI_Phone"}) do
+        local screen = playerGui:FindFirstChild(guiName)
+        if screen and screen:IsA("ScreenGui") and screen.Enabled then
+            local container = screen:FindFirstChild("Container")
+            local trade = container and container:FindFirstChild("Trade")
+            if trade and isVisible(trade) then return screen, container, trade end
+            local yourOffer = screen:FindFirstChild("YourOffer", true)
+            local theirOffer = screen:FindFirstChild("TheirOffer", true)
+            if yourOffer or theirOffer then return screen, container or screen, screen end
+        end
+    end
+    return nil
+end
+local function readTile(tile)
+    local nameNode = tile:FindFirstChild("ItemName")
+    local label = nameNode and (nameNode:FindFirstChild("Label", true) or nameNode)
+    local name = label and (label:IsA("TextLabel") or label:IsA("TextButton")) and clean(label.Text) or ""
+    if name == "" or name:find("^Loading") then name = nil end
+    local container = tile:FindFirstChild("Container")
+    local amountNode = container and container:FindFirstChild("Amount", true)
+    local quantity = amountNode and parseQuantity(amountNode.Text) or 1
+    return name, quantity
+end
+local function scanOffer(offer)
+    local container = offer and offer:FindFirstChild("Container")
+    if not container then return {}, 0, 0, 0 end
+    local tiles, seen = {}, {}
+    local function addTile(tile)
+        if not tile or tile == container or seen[tile] or not tile:IsA("GuiObject") then return end
+        local cardContainer = tile:FindFirstChild("Container")
+        local icon = cardContainer and cardContainer:FindFirstChild("Icon")
+        if not icon or not (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then return end
+        seen[tile] = true
+        tiles[#tiles+1] = tile
+    end
+    for _, child in ipairs(container:GetChildren()) do addTile(child) end
+    for _, node in ipairs(container:GetDescendants()) do
+        if node:IsA("ImageLabel") or node:IsA("ImageButton") then
+            local current = node
+            while current and current ~= container do
+                if current:IsA("GuiObject") then
+                    local cardContainer = current:FindFirstChild("Container")
+                    local icon = cardContainer and cardContainer:FindFirstChild("Icon")
+                    if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+                        addTile(current)
+                        break
                     end
                 end
+                current = current.Parent
             end
         end
-        return out,total,known,count
     end
-    local mine,mineTotal,mineKnown,mineCount=scanOffer(yours)
-    local theirsItems,theirTotal,theirKnown,theirCount=scanOffer(theirs)
-    state.trade={mine=mine,theirs=theirsItems,mineTotal=mineTotal,theirTotal=theirTotal,
-        mineKnown=mineKnown,theirKnown=theirKnown,mineCount=mineCount,theirCount=theirCount}
+    local items, total, known, count = {}, 0, 0, 0
+    for _, tile in ipairs(tiles) do
+        if not tile.Parent or not isVisible(tile) then continue end
+        local name, quantity = readTile(tile)
+        local iconContainer = tile:FindFirstChild("Container")
+        local icon = iconContainer and iconContainer:FindFirstChild("Icon")
+        if not name and not icon then continue end
+        local value, tier, meta = Engine.GetValueByTile(tile, name)
+        local itemName = name or (meta and meta.name) or "Unknown item"
+        items[#items+1] = {name=itemName, qty=quantity, value=value, tier=tier, category=meta and meta.category}
+        count = count + quantity
+        if value then total = total + value * quantity known = known + quantity end
+    end
+    return items, total, known, count
+end
+
+function Engine.GetTrade()
+    local screen, container, trade = findTradeGui()
+    if not screen then state.trade=nil return nil, "No active trade" end
+    local yours = trade:FindFirstChild("YourOffer", true)
+    local theirs = trade:FindFirstChild("TheirOffer", true)
+    if not yours and container then yours = container:FindFirstChild("YourOffer", true) end
+    if not theirs and container then theirs = container:FindFirstChild("TheirOffer", true) end
+    if not yours or not theirs then state.trade=nil return nil, "Trade offers not found" end
+    local mine, mineTotal, mineKnown, mineCount = scanOffer(yours)
+    local theirItems, theirTotal, theirKnown, theirCount = scanOffer(theirs)
+    state.trade = {
+        mine=mine, theirs=theirItems, mineTotal=mineTotal, theirTotal=theirTotal,
+        mineKnown=mineKnown, theirKnown=theirKnown, mineCount=mineCount, theirCount=theirCount
+    }
     return state.trade
 end
 
