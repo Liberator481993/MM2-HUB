@@ -26,6 +26,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 - Items without a verified numeric value are marked `N/A` / `Без цены` and excluded from numeric totals; incomplete trades cannot receive WIN / FAIR / LOSE.
 - Trade history is not persisted, so historical profit charts are intentionally hidden rather than showing invented data. Trade-request and completed-trade notifications are not connected yet.
 - Only the Value currency is enabled; USD / Robux demo conversion rates were removed.
+- Supreme Values is the only connected price source; notification triggers are not connected, and the UI marks them as unavailable instead of offering inactive toggles. Inventory values currently use the Badge display style.
 
 ## Automated source validation
 
