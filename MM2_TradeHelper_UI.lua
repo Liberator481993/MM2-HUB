@@ -1839,6 +1839,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     function U.resetAll()
     	U.closeDD()
     	S = deepCopy(DEFAULTS)
+    	Bridge.SetFairPercent(S.fairPct)
     	if genv.MM2TH then genv.MM2TH.State = S end
     	save()
     	for _, e in pairs(pages) do e.cg:Destroy() end
