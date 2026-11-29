@@ -1083,43 +1083,47 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local warnL = label(ov, "", 11, SEM.bad, F.B)
     
     	local function refresh()
-    		local t = Bridge.GetSample()
-    		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
-    		local m = mergeList(t.theirs)
-        if #t.mine == 0 or #t.theirs == 0 then
-            sum.Text = "ОЖИДАНИЕ ПРЕДМЕТОВ С ОБЕИХ СТОРОН"
-            warnL.Visible = false
-        end
-    		for i = 1, 3 do
-    			local e = m[i]
-    			if e then
-    				local it, s = DBIndex[e[1]], e[1]
-    				if S.showDupes and e[2] > 1 then s = s .. " ×" .. e[2] end
-    				if S.showRarity and it then s = s .. "  [" .. it.rarity .. "]" end
-    				if S.showValue then s = s .. "  ·  " .. fmt(unitValue(e[1]) * e[2]) end
-    				if S.showTrend and it then s = s .. "  " .. it.trendG end
-    				lines[i].Text = s
-    			else
-    				lines[i].Text = ""
-    			end
-    		end
-    		local give, get = sumList(t.mine), sumList(t.theirs)
-    		local v, diff, pct = verdict(give, get)
-    		if #t.mine + #t.theirs > 0 then
-    		    sum.Text = v .. "   " .. diffText(diff, pct)
-    		    sum.TextColor3 = getColor(VColor[v])
-    		end
-    		if (t.unknownMine or 0) + (t.unknownTheirs or 0) > 0 then
-    		    warnL.Visible = true
-    		    warnL.Text = "⚠ Без цены: " .. tostring(t.unknownMine or 0) .. " / " .. tostring(t.unknownTheirs or 0)
-    		elseif S.warn and v == "LOSE" and -pct >= S.warnPct then
-    			warnL.Visible = true
-    			warnL.Text = "⚠  Unfair trade — you lose " .. string.format("%.0f%%", -pct)
-    		else
-    			warnL.Visible = false
-    		end
-    	end
-    	Bus.on("values", refresh)
+		local t = Bridge.GetSample()
+		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
+		local m = mergeList(t.theirs)
+		local unknownMine, unknownTheirs = t.unknownMine or 0, t.unknownTheirs or 0
+		local unknownTotal = unknownMine + unknownTheirs
+		for i = 1, 3 do
+			local e = m[i]
+			if e then
+				local it, s = DBIndex[e[1]], e[1]
+				if S.showDupes and e[2] > 1 then s = s .. " ×" .. e[2] end
+				if S.showRarity and it then s = s .. "  [" .. it.rarity .. "]" end
+				if S.showValue then s = s .. "  ·  " .. (it and fmt(unitValue(e[1]) * e[2]) or "—") end
+				if S.showTrend and it then s = s .. "  " .. it.trendG end
+				lines[i].Text = s
+			else
+				lines[i].Text = ""
+			end
+		end
+		local give, get = sumList(t.mine), sumList(t.theirs)
+		if #t.mine == 0 or #t.theirs == 0 then
+			sum.Text = "ОЖИДАНИЕ ПРЕДМЕТОВ С ОБЕИХ СТОРОН"
+			sum.TextColor3 = getColor("sub")
+			warnL.Visible = false
+		elseif unknownTotal > 0 then
+			sum.Text = "НЕПОЛНАЯ ОЦЕНКА · " .. fmt(give) .. " / " .. fmt(get)
+			sum.TextColor3 = getColor("warn")
+			warnL.Visible = true
+			warnL.Text = "⚠ Без цены: " .. tostring(unknownMine) .. " / " .. tostring(unknownTheirs)
+		else
+			local v, diff, pct = verdict(give, get)
+			sum.Text = v .. "   " .. diffText(diff, pct)
+			sum.TextColor3 = getColor(VColor[v])
+			if S.warn and v == "LOSE" and -pct >= S.warnPct then
+				warnL.Visible = true
+				warnL.Text = "⚠  Unfair trade — you lose " .. string.format("%.0f%%", -pct)
+			else
+				warnL.Visible = false
+			end
+		end
+	end
+		Bus.on("values", refresh)
     
     	local function setting(key, v) S[key] = v; save(); refresh() end
     
