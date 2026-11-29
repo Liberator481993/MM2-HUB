@@ -561,7 +561,13 @@ function Engine.GetValueByTile(tile, name)
         local imageEntry = byImage[image .. "|" .. tostring(isChroma)]
         if type(imageEntry) == "table" then return imageEntry.value, imageEntry.tier, imageEntry end
     end
-    if isChroma then return nil, "unmapped chroma item" end
+    if isChroma then
+        local chromaName = clean(name)
+        if not chromaName:lower():match("^chroma%s+") then
+            chromaName = "Chroma " .. chromaName
+        end
+        return Engine.GetValueByName(chromaName)
+    end
     return Engine.GetValueByName(name)
 end
 
