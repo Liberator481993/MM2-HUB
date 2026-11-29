@@ -182,7 +182,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                 for _, item in ipairs(LiveEngine.GetItemDatabase()) do
                     local copy = {
                         name=item.name, cat=item.cat, rarity=item.rarity, value=item.value,
-                        demand=item.demand or "Unknown", trend=item.trend or "stable",
+                        demand=item.demand or "Unknown", rarityScore=item.rarityScore or "Unknown",
+                        trend=item.trend or "Unknown", trendT=item.trendT or item.trend or "Unknown",
                         trendG=item.trendG or "▬", origin=item.origin or "Supreme Values",
                     }
                     DB[#DB+1] = copy
