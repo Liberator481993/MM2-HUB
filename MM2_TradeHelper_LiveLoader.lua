@@ -2,12 +2,18 @@
 -- Run:
 -- loadstring(game:HttpGet("https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/MM2_TradeHelper_LiveLoader.lua"))()
 local genv = (getgenv and getgenv()) or _G
+-- Tear down the previous UI first so re-running the loadstring never leaves
+-- duplicate windows, polling loops or stale inventory badges behind.
+local previousUI = genv.MM2TH
+if previousUI and type(previousUI.Destroy) == "function" then
+    pcall(previousUI.Destroy)
+end
 local previousEngine = genv.MM2TH_LiveEngine
 if previousEngine and type(previousEngine.Stop) == "function" then
     pcall(previousEngine.Stop)
 end
 local ROOT = "https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/"
-local CACHE_BUSTER = "?v=20261129n"
+local CACHE_BUSTER = "?v=20261129r1"
 
 local function fetchAndCompile(path)
     local source = game:HttpGet(ROOT .. path .. CACHE_BUSTER)
