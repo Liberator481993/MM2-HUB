@@ -71,6 +71,7 @@ check("UI destroy stops engine", "if LiveEngine and LiveEngine.Stop then pcall(L
 check("UI destroy clears global handle", "genv.MM2TH = nil" in UI)
 check("UI bridge exposes other-player inventory scans", "function Bridge.GetPlayerInventory(target, force)" in UI and "function Bridge.GetCachedPlayerInventory(target)" in UI)
 check("native player list totals are displayed", '"__MM2TH_PlayerTotal"' in UI and "refreshNativePlayerTotals" in UI)
+check("player total is positioned by the username anchor", 'FindFirstChild("PlayerLabel", true)' in UI and "anchor.AbsolutePosition.X" in UI)
 check("partial and stale player totals are marked accurately", '"◆ ≥ " .. fmt(total, "Value")' in UI and '"◆ ~ " .. fmt(total, "Value")' in UI)
 check("player inventory scans only visible leaderboard rows", "isNativeGuiVisible(row, playerGui)" in UI and "belongsToPlayerList(current, playerGui)" in UI)
 check("player scans are rate limited", "PLAYER_BADGE_RETRY_SECONDS = 25" in UI and "task.wait(0.8)" in UI)
