@@ -502,6 +502,20 @@ function Engine.GetStatus()
     for k,v in pairs(state) do copy[k]=v end
     return copy
 end
+function Engine.SelfTest()
+    assert(parseNumber("4,600") == 4600, "comma-separated value parsing failed")
+    assert(parseNumber("0.025") == 0.025, "fractional value parsing failed")
+    assert(parseQuantity("× 3") == 3, "multiplication-sign stack parsing failed")
+    assert(parseQuantity("x2") == 2 and parseQuantity("4x") == 4, "stack prefix/suffix parsing failed")
+    assert(parseQuantity("0") == 1 and parseQuantity("-2") == 1, "invalid stack quantity fallback failed")
+    local base, kind, year = splitName("Swirly Gun (2021)")
+    assert(base == "Swirly" and kind == "Gun" and year == "2021", "weapon variant parsing failed")
+    assert(assetId("rbxassetid://123456789") == "123456789", "asset ID parsing failed")
+    return true
+end
+local selfTestOk, selfTestError = pcall(Engine.SelfTest)
+state.selfTestStatus = selfTestOk and "passed" or ("failed: " .. tostring(selfTestError))
+
 function Engine.Stop() stopped=true end
 
 return Engine
