@@ -202,6 +202,7 @@ local function buildMapping(entries, database)
         end
         local chroma = category == "chromas"
         if chroma then base = base:gsub("^Chroma%s+", ""):gsub("^C%.%s+", "") end
+        if category == "pets" then base = base:gsub("^Pet%s+", "") end
         local candidates = dbByCategory[norm(base)] or {}
         local matches = {}
         for _, candidate in ipairs(candidates) do
