@@ -1143,8 +1143,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         else
             badge.Text = "◆ " .. fmt(total, "Value")
         end
-        return cached.status == "ready"
-            and os.clock() - (tonumber(cached.cachedAt) or 0) < PLAYER_BADGE_STALE_SECONDS
+        return os.clock() - (tonumber(cached.cachedAt) or 0) < PLAYER_BADGE_STALE_SECONDS
     end
 
     local function refreshNativePlayerTotals()
@@ -1161,9 +1160,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                 local cached = Bridge.GetCachedPlayerInventory(target)
                 local cacheAge = cached and (now - (tonumber(cached.cachedAt) or 0)) or math.huge
                 local key = tostring(target.UserId or target.Name)
-                local last = playerScanLast[key] or 0
+                local last = playerScanLast[key]
                 if (not fresh or cacheAge >= PLAYER_BADGE_STALE_SECONDS)
-                    and now - last >= PLAYER_BADGE_RETRY_SECONDS then
+                    and (last == nil or now - last >= PLAYER_BADGE_RETRY_SECONDS) then
                     queue[#queue+1] = target
                     playerScanLast[key] = now
                 end
