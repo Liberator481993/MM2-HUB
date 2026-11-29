@@ -362,6 +362,110 @@ function Engine.GetItemDatabase()
     return out
 end
 
+local function formatValue(value)
+    local number = tonumber(value) or 0
+    local whole = math.floor(math.abs(number))
+    local text = tostring(whole):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+    local fraction = math.abs(number) - whole
+    if fraction > 0 then
+        text = text .. string.format("%.3f", fraction):sub(2):gsub("0+$", "")
+    end
+    return (number < 0 and "-" or "") .. text
+end
+
+local function applyValueBadge(tile, value, quantity, tier)
+    if not tile or not tile.Parent then return end
+    local container = tile:FindFirstChild("Container")
+    if not container then return end
+    local badge = container:FindFirstChild("__MM2TH_LiveValueBadge")
+    if not value and not tier then
+        if badge then badge.Visible = false end
+        return
+    end
+    if not badge then
+        badge = Instance.new("TextLabel")
+        badge.Name = "__MM2TH_LiveValueBadge"
+        badge.AnchorPoint = Vector2.new(1, 0)
+        badge.Position = UDim2.new(1, -3, 0, 3)
+        badge.Size = UDim2.fromOffset(62, 18)
+        badge.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+        badge.BackgroundTransparency = 0.08
+        badge.BorderSizePixel = 0
+        badge.Font = Enum.Font.GothamBold
+        badge.TextSize = 10
+        badge.TextColor3 = Color3.fromRGB(231, 238, 250)
+        badge.TextStrokeTransparency = 1
+        badge.TextXAlignment = Enum.TextXAlignment.Center
+        badge.TextYAlignment = Enum.TextYAlignment.Center
+        badge.ZIndex = 100
+        badge.Parent = container
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 5)
+        corner.Parent = badge
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1
+        stroke.Transparency = 0.35
+        stroke.Color = Color3.fromRGB(110, 125, 155)
+        stroke.Parent = badge
+    end
+    badge.Visible = true
+    if value then
+        badge.Text = formatValue(value) .. ((quantity or 1) > 1 and (" ×" .. tostring(quantity)) or "")
+        badge.TextColor3 = Color3.fromRGB(230, 240, 255)
+    else
+        badge.Text = "TIER"
+        badge.TextColor3 = Color3.fromRGB(255, 205, 120)
+    end
+end
+
+local function updateTradeSummary(parent, tradeData)
+    if not parent or not parent:IsA("GuiObject") then return end
+    local label = parent:FindFirstChild("__MM2TH_LiveTradeSummary")
+    if not label then
+        label = Instance.new("TextLabel")
+        label.Name = "__MM2TH_LiveTradeSummary"
+        label.AnchorPoint = Vector2.new(0.5, 1)
+        label.Position = UDim2.new(0.5, 0, 1, -8)
+        label.Size = UDim2.new(0.9, 0, 0, 28)
+        label.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+        label.BackgroundTransparency = 0.08
+        label.BorderSizePixel = 0
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 12
+        label.TextColor3 = Color3.fromRGB(235, 241, 250)
+        label.TextWrapped = true
+        label.ZIndex = 200
+        label.Parent = parent
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 8)
+        corner.Parent = label
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1
+        stroke.Transparency = 0.3
+        stroke.Color = Color3.fromRGB(100, 115, 145)
+        stroke.Parent = label
+    end
+    if tradeData.mineCount == 0 or tradeData.theirCount == 0 then
+        label.Text = "ОЖИДАНИЕ ПРЕДМЕТОВ С ОБЕИХ СТОРОН"
+        label.TextColor3 = Color3.fromRGB(190, 200, 215)
+        return
+    end
+    local diff = tradeData.theirTotal - tradeData.mineTotal
+    local base = math.max(tradeData.theirTotal, tradeData.mineTotal)
+    local verdict = "FAIR"
+    if base > 0 and math.abs(diff) > base * 0.05 then
+        verdict = diff > 0 and "WIN" or "LOSE"
+    end
+    local incomplete = tradeData.mineKnown < tradeData.mineCount or tradeData.theirKnown < tradeData.theirCount
+    label.Text = "ОТДАЁШЬ " .. formatValue(tradeData.mineTotal)
+        .. "  ·  ПОЛУЧАЕШЬ " .. formatValue(tradeData.theirTotal)
+        .. "  ·  " .. verdict .. (diff > 0 and " +" or " ") .. formatValue(diff)
+        .. (incomplete and "  ⚠ НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" or "")
+    label.TextColor3 = verdict == "WIN" and Color3.fromRGB(120, 225, 170)
+        or verdict == "LOSE" and Color3.fromRGB(255, 135, 145)
+        or Color3.fromRGB(190, 205, 230)
+end
+
 function Engine.GetInventory()
     local modules = ReplicatedStorage:FindFirstChild("Modules")
     local moduleScript = modules and modules:FindFirstChild("InventoryModule")
@@ -382,6 +486,9 @@ function Engine.GetInventory()
                             local name = displayName(kind, item)
                             local qty = parseQuantity(record.Amount)
                             local value, tier, meta = Engine.GetValueByName(name)
+                            if typeof(record.Frame) == "Instance" and record.Frame:IsA("GuiObject") then
+                                applyValueBadge(record.Frame, value, qty, tier)
+                            end
                             result[#result+1] = {itemName=name, qty=qty, value=value, tier=tier, category=meta and meta.category}
                             total = total + ((tonumber(value) or 0) * qty)
                             if value then known=known+qty else unknown=unknown+qty end
@@ -469,6 +576,7 @@ local function scanOffer(offer)
         local icon = iconContainer and iconContainer:FindFirstChild("Icon")
         if not name and not icon then continue end
         local value, tier, meta = Engine.GetValueByTile(tile, name)
+        applyValueBadge(tile, value, quantity, tier)
         local itemName = (meta and meta.name) or name or "Unknown item"
         items[#items+1] = {name=itemName, qty=quantity, value=value, tier=tier, category=meta and meta.category}
         count = count + quantity
@@ -494,6 +602,7 @@ function Engine.GetTrade()
         mine=mine, theirs=theirItems, mineTotal=mineTotal, theirTotal=theirTotal,
         mineKnown=mineKnown, theirKnown=theirKnown, mineCount=mineCount, theirCount=theirCount
     }
+    updateTradeSummary(trade:IsA("GuiObject") and trade or container, state.trade)
     return state.trade
 end
 
@@ -516,6 +625,16 @@ end
 local selfTestOk, selfTestError = pcall(Engine.SelfTest)
 state.selfTestStatus = selfTestOk and "passed" or ("failed: " .. tostring(selfTestError))
 
-function Engine.Stop() stopped=true end
+function Engine.Stop()
+    stopped = true
+    local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+    if playerGui then
+        for _, node in ipairs(playerGui:GetDescendants()) do
+            if node.Name == "__MM2TH_LiveValueBadge" or node.Name == "__MM2TH_LiveTradeSummary" then
+                pcall(function() node:Destroy() end)
+            end
+        end
+    end
+end
 
 return Engine
