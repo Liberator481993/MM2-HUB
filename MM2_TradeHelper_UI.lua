@@ -199,7 +199,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                 Bus.fire("values"); Bus.fire("inventory")
             end
             if done then
-                if ok then done(true, nil)
+                if ok then done(true, loadError)
                 else done(false, loadError or loaded or "Supreme Values load failed") end
             end
         end)
@@ -1452,9 +1452,13 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		tween(fill, { Size = UDim2.new(1, 0, 1, 0) }, 1.4, Enum.EasingStyle.Sine)
     		Bridge.UpdateDatabase(function(ok, loadError)
     			busy = false; upd.Text = "Update"
-    			stamp.Text = ok and ("Supreme Values · " .. os.date("%H:%M:%S")) or ("Ошибка: " .. tostring(loadError or "unknown"))
+    			stamp.Text = not ok and ("Ошибка: " .. tostring(loadError or "unknown"))
+                    or (loadError and ("Частичное обновление · " .. tostring(loadError))
+                        or ("Supreme Values · " .. os.date("%H:%M:%S")))
     			Bus.fire("values")
-    			U.toast(ok and "Supreme Values обновлены" or ("Не удалось загрузить цены: " .. tostring(loadError or "unknown")), ok and "good" or "bad", true)
+    			U.toast(not ok and ("Не удалось загрузить цены: " .. tostring(loadError or "unknown"))
+                    or (loadError and "Цены частично обновлены; старые значения сохранены" or "Supreme Values обновлены"),
+                    not ok and "bad" or (loadError and "warn" or "good"), true)
     		end)
     	end)
     
@@ -1866,7 +1870,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     if LiveEngine then
         task.spawn(function()
             Bridge.UpdateDatabase(function(ok, err)
-                if ok then
+                if ok and err then
+                    U.toast("Частично загружены цены Supreme Values · " .. tostring(#DB) .. " предметов", "warn", true)
+                elseif ok then
                     U.toast("Supreme Values загружены · " .. tostring(#DB) .. " предметов", "good", true)
                 else
                     U.toast("Ошибка загрузки Supreme Values: " .. tostring(err), "bad", true)
