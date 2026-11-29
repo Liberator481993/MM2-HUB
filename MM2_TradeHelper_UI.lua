@@ -1132,6 +1132,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
 		end
 	end
 		Bus.on("values", refresh)
+		Bus.on("trade", refresh)
     
     	local function setting(key, v) S[key] = v; save(); refresh() end
     
@@ -1250,8 +1251,13 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         tot.Text = "Отдаёшь " .. fmt(give) .. " · Получаешь " .. fmt(get) .. " · " .. S.system
             .. (unknown > 0 and (" · ⚠ без цены: " .. unknown) or "")
     end
-    Bus.on("values", function() sysDD.set(S.system); render() end)
-    Bus.on("trade", render)
+    local function refreshTrade()
+        trade = deepCopy(Bridge.GetSample())
+        sysDD.set(S.system)
+        render()
+    end
+    Bus.on("values", refreshTrade)
+    Bus.on("trade", refreshTrade)
     
     	title(sc, "Integration point", "SLOT")
     	local slot = card(sc, 12)
