@@ -27,7 +27,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         PC: RightShift hides / shows the window.
     ]]
     
-    local VERSION = "v0.1"
+    local VERSION = "v0.2 · LIVE ENGINE"
     
     local Players = game:GetService("Players")
     local TweenService = game:GetService("TweenService")
@@ -66,11 +66,11 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local DEFAULTS = {
     	theme = "Abyss", accent = "Violet", scale = 0.9, transparency = 0,
     	animations = true, notifications = true, sidebar = "Auto",
-    	currency = "Value", numFormat = "Short", system = "Pure Value", showDemo = true,
+    	currency = "Value", numFormat = "Short", system = "Supreme Values", showDemo = true,
     	notifTrade = true, notifItems = true, notifResult = true,
     	showValue = true, showTrend = true, showRarity = false, showDupes = true, displayMode = "Badge",
     	warn = true, warnPct = 15, fairPct = 5, diffMode = "Both",
-    	sources = { ["Supreme Value"] = true, ["MM2Values"] = false, ["Community Avg"] = false, ["Manual"] = false },
+    	sources = { ["Supreme Values"] = true, ["MM2Values"] = false, ["Community Avg"] = false, ["Manual"] = false },
     	modules = { helper = true, checker = true, inventory = true, autoprice = false, warnings = true },
     }
     local S = deepCopy(DEFAULTS)
@@ -130,7 +130,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local Currencies = { Value = { rate = 1, pre = "", suf = " V" } }
     local CurrencyOrder = { "Value" }
     local Systems = { "Pure Value", "Rarity Weighted", "Supreme Values" }
-    local SourceOrder = { "Supreme Value", "MM2Values", "Community Avg", "Manual" }
+    local SourceOrder = { "Supreme Values", "MM2Values", "Community Avg", "Manual" }
     
     ------------------------------------------------------------------------ bus + bridge
     local Bus = { l = {} }
@@ -195,7 +195,10 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                 end
                 Bus.fire("values"); Bus.fire("inventory")
             end
-            if done then done(ok, ok and nil or (loadError or loaded or "Supreme Values load failed")) end
+            if done then
+                if ok then done(true, nil)
+                else done(false, loadError or loaded or "Supreme Values load failed") end
+            end
         end)
     end
 
@@ -1416,9 +1419,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		tween(fill, { Size = UDim2.new(1, 0, 1, 0) }, 1.4, Enum.EasingStyle.Sine)
     		Bridge.UpdateDatabase(function(ok, loadError)
     			busy = false; upd.Text = "Update"
-    			stamp.Text = ok and ("Supreme Values · " .. os.date("%H:%M:%S")) or ("Ошибка: " .. tostring(loadError or loaded or "unknown"))
+    			stamp.Text = ok and ("Supreme Values · " .. os.date("%H:%M:%S")) or ("Ошибка: " .. tostring(loadError or "unknown"))
     			Bus.fire("values")
-    			U.toast(ok and "Supreme Values обновлены" or ("Не удалось загрузить цены: " .. tostring(loadError or loaded or "unknown")), ok and "good" or "bad", true)
+    			U.toast(ok and "Supreme Values обновлены" or ("Не удалось загрузить цены: " .. tostring(loadError or "unknown")), ok and "good" or "bad", true)
     		end)
     	end)
     
