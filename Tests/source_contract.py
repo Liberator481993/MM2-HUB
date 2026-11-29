@@ -53,7 +53,7 @@ check("inventory polling is enabled", "task.wait(5)" in UI)
 check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
 check("history is not presented as real", "Trade history is not persisted" in README)
 check("inactive notifications are not presented as working toggles", 'title(sc, "Notifications", "NOT CONNECTED")' in UI and 'toggle(row(c1, "Trade requests"' not in UI and 'toggle(row(c1, "Item changes"' not in UI and 'toggle(row(c1, "Trade result"' not in UI)
-check("only the connected Supreme source is shown as active", 'U.badge(c3, "SUPREME VALUES · ACTIVE", "good")' in UI and 'U.chip(strip, name' not in UI)
+check("only the connected Supreme source is shown as active", 'U.badge(c3, "SUPREME VALUES · ACTIVE", "good")' in UI and 'S.sources[name]' not in UI and 'for _, name in ipairs(SourceOrder)' not in UI)
 check("display style matches the implemented badge UI", 'Display style: Badge (active implementation)' in UI and 'dropdown(row(c2, "Display style"' not in UI)
 
 loader_version = re.search(r'CACHE_BUSTER\s*=\s*"\?v=([^"]+)"', LOADER)
