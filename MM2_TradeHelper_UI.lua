@@ -125,7 +125,6 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     local CurrencyOrder = { "Value" }
     local Systems = { "Pure Value", "Rarity Weighted", "Supreme Values" }
     if not Currencies[S.currency] then S.currency = "Value" end
-    local SourceOrder = { "Supreme Values", "MM2Values", "Community Avg", "Manual" }
     
     ------------------------------------------------------------------------ bus + bridge
     local Bus = { l = {} }
