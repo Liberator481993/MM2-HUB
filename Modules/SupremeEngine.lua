@@ -23,7 +23,7 @@ local BASE = "https://supremevalues.com/mm2/"
 local player = Players.LocalPlayer
 local state = {
     status="idle", error=nil, refreshing=false, updatedAt=0, updatedAtWall=0,
-    fairPercent=5, duration=0, pages=0,
+    fairPercent=5, valueMode="Supreme Values", duration=0, pages=0,
     entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
 }
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
@@ -914,7 +914,13 @@ local function scanOffer(offer)
         items[#items+1] = {name=itemName, qty=quantity, value=value, tier=tier, category=meta and meta.category}
         count = count + quantity
         if value then
-            total = total + value * quantity
+            local calculationValue = value
+            if state.valueMode == "Rarity Weighted" then
+                local rarity = meta and (meta.category == "chromas" and "Chroma" or RARITY[meta.category])
+                local boosts = {Godly=0.04, Ancient=0.08, Chroma=0.06, Vintage=0.10, Unique=0.05}
+                calculationValue = value * (1 + (boosts[rarity] or 0))
+            end
+            total = total + calculationValue * quantity
             known = known + quantity
         end
     end
@@ -943,6 +949,13 @@ function Engine.SetFairPercent(value)
     local percent = tonumber(value)
     if not percent then return false end
     state.fairPercent = math.clamp(percent, 0, 15)
+    return true
+end
+function Engine.SetValuationSystem(value)
+    if value ~= "Pure Value" and value ~= "Rarity Weighted" and value ~= "Supreme Values" then
+        return false
+    end
+    state.valueMode = value
     return true
 end
 function Engine.GetStatus()
