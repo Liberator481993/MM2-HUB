@@ -1680,6 +1680,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		end
     	end
     	Bus.on("values", render)
+        Bus.on("inventory", render)
     	render()
     
     	return function() -- onShow: replay bar animation
