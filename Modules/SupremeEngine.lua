@@ -218,7 +218,13 @@ local function buildMapping(entries, database)
             mapped[candidate.kind .. ":" .. candidate.id] = mappedEntry
             local image = assetId(candidate.item.Image)
             if image and type(mappedEntry) == "table" then
-                imageMap[image .. "|" .. tostring(chroma)] = mappedEntry
+                local imageKey = image .. "|" .. tostring(chroma)
+                local previous = imageMap[imageKey]
+                if previous and (previous.value ~= mappedEntry.value or previous.tier ~= mappedEntry.tier) then
+                    imageMap[imageKey] = false
+                elseif previous == nil then
+                    imageMap[imageKey] = mappedEntry
+                end
             end
         end
     end
@@ -308,7 +314,7 @@ function Engine.GetValueByTile(tile, name)
     local image = icon and assetId(icon.Image)
     if image then
         local imageEntry = byImage[image .. "|" .. tostring(isChroma)]
-        if imageEntry then return imageEntry.value, imageEntry.tier, imageEntry end
+        if type(imageEntry) == "table" then return imageEntry.value, imageEntry.tier, imageEntry end
     end
     if isChroma then return nil, "unmapped chroma item" end
     return Engine.GetValueByName(name)
@@ -449,10 +455,13 @@ local function scanOffer(offer)
         local icon = iconContainer and iconContainer:FindFirstChild("Icon")
         if not name and not icon then continue end
         local value, tier, meta = Engine.GetValueByTile(tile, name)
-        local itemName = name or (meta and meta.name) or "Unknown item"
+        local itemName = (meta and meta.name) or name or "Unknown item"
         items[#items+1] = {name=itemName, qty=quantity, value=value, tier=tier, category=meta and meta.category}
         count = count + quantity
-        if value then total = total + value * quantity known = known + quantity end
+        if value then
+            total = total + value * quantity
+            known = known + quantity
+        end
     end
     return items, total, known, count
 end
