@@ -41,6 +41,13 @@ local function parseNumber(v)
     if s == "" or not s:match("^%d+%.?%d*$") then return nil end
     return tonumber(s)
 end
+local function parseQuantity(v)
+    local s = tostring(v or ""):gsub("[%s,]", "")
+    local digits = s:match("^[xX×](%d+)$") or s:match("^(%d+)[xX×]$") or s:match("^(%d+)$")
+    local n = tonumber(digits)
+    if not n or n < 1 or n ~= n or n >= math.huge or n > 1000000 then return 1 end
+    return math.floor(n)
+end
 local function decode(v)
     local s = tostring(v or "")
     s = s:gsub("<[^>]+>", " ")
@@ -147,7 +154,9 @@ local function buildMapping(entries, database)
         local n = norm(name)
         if n == "" then return end
         local old = nameMap[n]
-        if old and (old.value ~= value or old.tier ~= tier) then
+        if old == false then
+            return -- once ambiguous, a name remains unresolved
+        elseif old and (old.value ~= value or old.tier ~= tier) then
             nameMap[n] = false -- conflicting values are intentionally unresolved
         elseif old == nil then
             nameMap[n] = {name=name, value=value, tier=tier, category=category, dbKey=key}
@@ -172,7 +181,7 @@ local function buildMapping(entries, database)
                 and isChroma == chroma
                 and (not kind or itemType == kind)
                 and (not year or itemYear == year)
-                and (not expected or category == "chromas" or category == "misc" or rarity == expected)
+                and (category == "pets" or not expected or category == "chromas" or category == "misc" or rarity == expected)
             if valid then matches[#matches+1] = candidate end
         end
         if #matches == 1 then
@@ -277,8 +286,7 @@ function Engine.GetInventory()
                         local item = (kind=="Pet" and dbPets or dbItems)[itemKey]
                         if item then
                             local name = kind=="Pet" and item.Name or clean(item.ItemName or item.Name) .. (item.ItemType and (" " .. item.ItemType) or "")
-                            local qty = tonumber(record.Amount) or 1
-                            qty = math.clamp(math.floor(qty), 1, 1000000)
+                            local qty = parseQuantity(record.Amount)
                             local value, tier, meta = Engine.GetValueByName(name)
                             result[#result+1] = {itemName=name, qty=qty, value=value, tier=tier, category=meta and meta.category}
                             total = total + ((tonumber(value) or 0) * qty)
