@@ -850,11 +850,6 @@ local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount)
     local id = itemId
     local item = lookup[id] or lookup[tostring(id)]
     if not item and tonumber(id) then item = lookup[tonumber(id)] end
-    if not item and type(rawAmount) == "string" then
-        local alternate = lookup[rawAmount]
-        if alternate then id, item = rawAmount, alternate end
-    end
-
     local amount = tonumber(rawAmount)
     if amount == nil then amount = 1 end
     if amount <= 0 then return end
@@ -1011,6 +1006,14 @@ function Engine.GetPlayerInventory(target, force)
         local message = "profile inventory request failed: " .. tostring(profileOrError)
         playerInventoryErrors[cacheKey] = {message=message, at=os.clock()}
         return cached, message
+    end
+    if stopped then
+        playerInventoryBusy[cacheKey] = nil
+        return nil, "engine stopped"
+    end
+    if not targetPlayer.Parent then
+        playerInventoryBusy[cacheKey] = nil
+        return cached, "player left the server"
     end
 
     local buildOk, inventoryOrError, buildError = pcall(buildPlayerInventory, profileOrError)
