@@ -195,10 +195,16 @@ local function parseCategory(category, html, out)
         if origin == "" then
             origin = body:match("Origin%s*%-?%s*(.-)%s*Change in Value") or ""
         end
+        local stability = body:match("Stability%s*%-%s*(.-)%s+Demand") or "Unknown"
+        stability = stability:gsub("%s*Item Stability.*", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if stability == "" then stability = "Unknown" end
+        local demand = tonumber(body:match("Demand%s*%-%s*(%d+)"))
+        local rarityScore = tonumber(body:match("Rarity%s*%-%s*(%d+)"))
         if (value and value > 0 or tier) and name ~= "" and not origin:lower():find("deletion", 1, true) then
             out[#out+1] = {
                 category=category, name=name, value=value, tier=tier,
                 image=textOf(imageAlt), origin=origin,
+                stability=stability, demand=demand, rarityScore=rarityScore,
                 year=card:match([=[data%-year=["'](%d%d%d%d)]=]) or origin:match("(%d%d%d%d)"),
                 class=textOf(card:match("Class%s*%-%s*<b>(.-)</b>") or card:match([=[data%-class=["']([^"']+)["']]=]))
             }
@@ -516,7 +522,11 @@ function Engine.GetItemDatabase()
                 name=entry.name, cat=categoryNames[entry.category] or entry.category,
                 rarity=(entry.category == "chromas" and "Chroma") or RARITY[entry.category] or "Unknown",
                 value=tonumber(entry.value) or 0, tier=entry.tier,
-                demand="Unknown", trend="stable", trendG="▬",
+                demand=entry.demand or "Unknown",
+                rarityScore=entry.rarityScore or "Unknown",
+                trend=entry.stability or "Unknown",
+                trendT=entry.stability or "Unknown",
+                trendG="▬",
                 origin="Supreme Values"
             }
         end
