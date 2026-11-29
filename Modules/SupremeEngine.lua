@@ -112,34 +112,103 @@ local function requestPage(url)
     return nil, lastReason
 end
 local function parseCategory(category, html, out)
-    local count, cursor = 0, 1
-    while true do
-        local first = html:find('<div class="itemcolumn"', cursor, true)
-        if not first then break end
-        local nextItem = html:find('<div class="itemcolumn"', first + 23, true)
-        local card = html:sub(first, (nextItem or (#html + 1)) - 1)
-        cursor = nextItem or (#html + 1)
-        local body = decode(card)
+    -- Supreme's markup has changed several times. Locate cards by class
+    -- fragments (not exact serialized HTML), then fall back to item headings.
+    local starts = {}
+    local cursor = 1
+    local function collect(pattern)
+        local pos = 1
+        while true do
+            local a = html:find(pattern, pos)
+            if not a then break end
+            starts[#starts+1] = a
+            pos = a + 1
+        end
+    end
+    collect([=[<div[^>]-class=["'][^"']*itemcolumn[^"']*["'][^>]*>]=])
+    if #starts == 0 then
+        collect([=[<[^>]-class=["'][^"']*itemhead[^"']*["'][^>]*>]=])
+    end
+    table.sort(starts)
+    local unique = {}
+    for _, pos in ipairs(starts) do
+        if unique[#unique] ~= pos then unique[#unique+1] = pos end
+    end
+
+    local function textOf(fragment)
+        return decode(fragment or "")
+    end
+    local function getName(card)
+        local head = card:match([=[<[^>]-class=["'][^"']*itemhead[^"']*["'][^>]*>(.-)</[^>]+>]=])
+        if head then
+            local name = textOf(head)
+            if name ~= "" then return name end
+        end
+        local chosen = ""
+        for anchor in card:gmatch([=[<a[^>]*>(.-)</a>]=]) do
+            local candidate = textOf(anchor)
+            if candidate ~= "" and candidate:lower() ~= "view" then chosen = candidate end
+        end
+        if chosen ~= "" then return chosen end
+        for heading in card:gmatch([=[<h[1-6][^>]*>(.-)</h[1-6]>]=]) do
+            local candidate = textOf(heading)
+            if candidate ~= "" then return candidate end
+        end
+        local alt = card:match([=[<img[^>]-alt=["']([^"']*)["']]=])
+        return textOf(alt)
+    end
+    local function parseCard(card)
+        local body = textOf(card)
         local tier = body:match("Value%s*%-%s*([x×]%s*[%d,%.]+%s+T%d+%s+[%a]+)")
-        local rawValue = body:match("Value%s*%-%s*([%d][%d,%.%s]*)")
+        local rawValue = body:match("Value%s*%-%s*([%d][%d,%.]*)")
         local value = not tier and parseNumber(rawValue) or nil
         if not value and not tier then
-            value = parseNumber(card:match('data%-value="([^"]+)"') or card:match("data%-value='([^']+)'"))
+            value = parseNumber(card:match([=[data%-value=["']([^"']+)["']]=]))
         end
-        local nameMarkup = card:match('<div[^>]-class="[^"]*itemhead[^"]*"[^>]*>(.-)</div>')
-            or card:match("<div[^>]-class='[^']*itemhead[^']*'[^>]*>(.-)</div>")
-        local originMarkup = card:match('<[^>]-class="[^"]*itemorigin[^"]*"[^>]*>(.-)</[^>]+>')
-            or card:match("<[^>]-class='[^']*itemorigin[^']*'[^>]*>(.-)</[^>]+>")
-        local imageAlt = card:match('<img[^>]-alt="([^"]*)"') or card:match("<img[^>]-alt='([^']*)'")
-        local name = decode(nameMarkup)
-        if (value and value > 0 or tier) and name ~= "" and not decode(originMarkup):lower():find("deletion", 1, true) then
+        local name = getName(card)
+        local imageAlt = card:match([=[<img[^>]-alt=["']([^"']*)["']]=])
+        local originMarkup = card:match([=[<[^>]-class=["'][^"']*itemorigin[^"']*["'][^>]*>(.-)</[^>]+>]=])
+        local origin = textOf(originMarkup)
+        if origin == "" then
+            origin = body:match("Origin%s*%-?%s*(.-)%s*Change in Value") or ""
+        end
+        if (value and value > 0 or tier) and name ~= "" and not origin:lower():find("deletion", 1, true) then
             out[#out+1] = {
                 category=category, name=name, value=value, tier=tier,
-                image=decode(imageAlt), origin=decode(originMarkup),
-                year=card:match('data%-year="(%d%d%d%d)') or card:match("data%-year='(%d%d%d%d)"),
-                class=decode(card:match("Class%s*%-%s*<b>(.-)</b>") or card:match('data%-class="([^"]+)"'))
+                image=textOf(imageAlt), origin=origin,
+                year=card:match([=[data%-year=["'](%d%d%d%d)]=]),
+                class=textOf(card:match("Class%s*%-%s*<b>(.-)</b>") or card:match([=[data%-class=["']([^"']+)["']]=]))
             }
-            count = count + 1
+            return 1
+        end
+        return 0
+    end
+
+    local count = 0
+    if #unique > 0 then
+        for i, first in ipairs(unique) do
+            local last = unique[i+1] or (#html + 1)
+            count = count + parseCard(html:sub(first, last - 1))
+        end
+    else
+        -- Last-resort fallback: cards without the old CSS classes. Split at
+        -- item-name anchors and retain the following value/origin fields.
+        local anchors = {}
+        local pos = 1
+        while true do
+            local a, b, inner = html:find([=[<a[^>]*>(.-)</a>]=], pos)
+            if not a then break end
+            local label = textOf(inner)
+            if label ~= "" then anchors[#anchors+1] = {start=a, finish=b, name=label} end
+            pos = b + 1
+        end
+        for i, anchor in ipairs(anchors) do
+            local nextAnchor = anchors[i+1]
+            local finish = nextAnchor and nextAnchor.start or (#html + 1)
+            local segment = html:sub(anchor.start, finish - 1)
+            if segment:find("Value%s*%-") then
+                count = count + parseCard(segment)
+            end
         end
     end
     return count
