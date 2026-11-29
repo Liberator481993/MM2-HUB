@@ -1900,10 +1900,22 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                     end
                 end)
                 task.spawn(function()
+                    local lastInventorySignature = ""
                     while genv.MM2TH and genv.MM2TH.Bridge == Bridge do
-                        if LiveEngine and LiveEngine.GetStatus().status == "ready"
-                            and type(LiveEngine.RefreshInventoryTiles) == "function" then
-                            pcall(LiveEngine.RefreshInventoryTiles)
+                        if LiveEngine and LiveEngine.GetStatus().status == "ready" then
+                            if type(LiveEngine.RefreshInventoryTiles) == "function" then
+                                pcall(LiveEngine.RefreshInventoryTiles)
+                            end
+                            local okInventory, inventory = pcall(Bridge.GetInventory)
+                            if okInventory then
+                                local okSignature, signature = pcall(function()
+                                    return HttpService:JSONEncode(inventory)
+                                end)
+                                if okSignature and signature ~= lastInventorySignature then
+                                    lastInventorySignature = signature
+                                    Bus.fire("inventory")
+                                end
+                            end
                         end
                         task.wait(5)
                     end
