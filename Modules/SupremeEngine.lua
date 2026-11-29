@@ -573,10 +573,6 @@ local function applyValueBadge(tile, value, quantity, tier)
     local container = tile:FindFirstChild("Container")
     if not container then return end
     local badge = container:FindFirstChild("__MM2TH_LiveValueBadge")
-    if not value and not tier then
-        if badge then badge.Visible = false end
-        return
-    end
     if not badge then
         badge = Instance.new("TextLabel")
         badge.Name = "__MM2TH_LiveValueBadge"
@@ -607,9 +603,12 @@ local function applyValueBadge(tile, value, quantity, tier)
     if value then
         badge.Text = formatValue(value) .. ((quantity or 1) > 1 and (" ×" .. tostring(quantity)) or "")
         badge.TextColor3 = Color3.fromRGB(230, 240, 255)
-    else
+    elseif tier then
         badge.Text = "TIER"
         badge.TextColor3 = Color3.fromRGB(255, 205, 120)
+    else
+        badge.Text = "N/A"
+        badge.TextColor3 = Color3.fromRGB(255, 145, 155)
     end
 end
 
