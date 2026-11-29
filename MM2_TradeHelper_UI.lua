@@ -1837,6 +1837,20 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                         task.wait(1.5)
                     end
                 end)
+                task.spawn(function()
+                    while genv.MM2TH and genv.MM2TH.Bridge == Bridge do
+                        task.wait(900)
+                        if genv.MM2TH and genv.MM2TH.Bridge == Bridge then
+                            Bridge.UpdateDatabase(function(ok, err)
+                                if ok then
+                                    U.toast("Цены Supreme Values автоматически обновлены", "good", true)
+                                else
+                                    U.toast("Автообновление цен не удалось: " .. tostring(err), "warn", true)
+                                end
+                            end)
+                        end
+                    end
+                end)
             end)
         end)
     else
