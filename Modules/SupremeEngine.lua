@@ -214,7 +214,7 @@ local function parseCategory(category, html, out)
         for i, icon in ipairs(iconTags) do
             local nextIcon = iconTags[i+1]
             local finish = nextIcon and nextIcon.start or (#html + 1)
-            iconCount = iconCount + parseCard(html:sub(icon.finish + 1, finish - 1))
+            iconCount = iconCount + parseCard(html:sub(icon.start, finish - 1))
         end
         if iconCount > 0 then return iconCount end
     end
