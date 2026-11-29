@@ -1,0 +1,53 @@
+name: Luau source validation
+
+on:
+  push:
+    branches:
+      - feature/live-supreme-engine
+  pull_request:
+    branches:
+      - main
+      - feature/live-supreme-engine
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luau-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile all runtime scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout MM2 Trade Helper
+        uses: actions/checkout@v4
+
+      - name: Checkout official Luau compiler
+        uses: actions/checkout@v4
+        with:
+          repository: luau-lang/luau
+          ref: 0.748
+          path: .tools/luau
+
+      - name: Build Luau compiler
+        run: |
+          cmake -S .tools/luau -B .tools/luau/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build .tools/luau/build --target Luau.Compile.CLI -j2
+
+      - name: Compile project scripts
+        shell: bash
+        run: |
+          COMPILER="$(find .tools/luau/build -type f -name 'luau-compile' -perm -111 -print -quit)"
+          if [ -z "$COMPILER" ]; then
+            echo "luau-compile binary was not produced"
+            exit 1
+          fi
+          set -e
+          "$COMPILER" MM2_TradeHelper_LiveLoader.lua >/dev/null
+          "$COMPILER" MM2_TradeHelper_UI.lua >/dev/null
+          "$COMPILER" Modules/SupremeEngine.lua >/dev/null
+          echo "All three Luau scripts compiled successfully."
