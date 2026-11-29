@@ -23,7 +23,7 @@ local RARITY = {
 local BASE = "https://supremevalues.com/mm2/"
 local player = Players.LocalPlayer
 local state = {
-    status="idle", error=nil, updatedAt=0, duration=0, pages=0,
+    status="idle", error=nil, refreshing=false, updatedAt=0, duration=0, pages=0,
     entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
 }
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
@@ -376,10 +376,19 @@ function Engine.Load(force)
         state.error = "Engine self-test " .. tostring(state.selfTestStatus)
         return false, state.error
     end
-    if state.status == "loading" then return false, "already loading" end
+    if state.status == "loading" or state.refreshing then return false, "already loading" end
     if not force and state.status == "ready" and os.clock() - state.updatedAt < 900 then return true end
-    state.status, state.error = "loading", nil
+    local hadValues = next(values) ~= nil
+    state.refreshing, state.error = true, nil
+    if not hadValues then state.status = "loading" end
     local started = os.clock()
+    local function failLoad(message)
+        state.status = hadValues and "ready" or "failed"
+        state.refreshing = false
+        state.error = message
+        state.duration = os.clock() - started
+        return false, message
+    end
     local entries, failed, pages = {}, {}, 0
     local parsedByCategory = {}
     local fetched, nextIndex = {}, 1
@@ -415,11 +424,9 @@ function Engine.Load(force)
             failed[#failed+1] = category .. ": " .. tostring(result and result.error or "timeout")
         end
     end
-    if stopped then return false, "stopped" end
+    if stopped then return failLoad("stopped") end
     if #failed > 0 or pages ~= #CATEGORIES then
-        state.status, state.error = "failed", "Incomplete Supreme response ("..pages.."/"..#CATEGORIES.."): "..table.concat(failed, "; ")
-        state.duration = os.clock()-started
-        return false, state.error
+        return failLoad("Incomplete Supreme response ("..pages.."/"..#CATEGORIES.."): "..table.concat(failed, "; "))
     end
     if #entries == 0 then
         local parsed = {}
@@ -437,21 +444,20 @@ function Engine.Load(force)
                 break
             end
         end
-        state.status, state.error = "failed", "Supreme pages loaded, but no item values were recognized. Parsed: "
-            .. table.concat(parsed, ", ") .. sample
-        return false, state.error
+        return failLoad("Supreme pages loaded, but no item values were recognized. Parsed: "
+            .. table.concat(parsed, ", ") .. sample)
     end
     local database, dbError = loadDatabase()
-    if not database then state.status, state.error = "failed", dbError return false, dbError end
+    if not database then return failLoad(dbError) end
     local newMapped, newNames, newImages = buildMapping(entries, database)
     local count = 0
     for _, mappedEntry in pairs(newMapped) do if type(mappedEntry) == "table" then count=count+1 end end
     if count == 0 then
-        state.status, state.error = "failed", "Supreme values were parsed, but no exact MM2 database records matched; refusing guessed values"
-        return false, state.error
+        return failLoad("Supreme values were parsed, but no exact MM2 database records matched; refusing guessed values")
     end
     values, byName, byImage, dbItems, dbPets = newMapped, newNames, newImages, database.Item, database.Pets or {}
-    state.status, state.pages, state.entries, state.mapped = "ready", pages, #entries, count
+    state.status, state.refreshing, state.error = "ready", false, nil
+    state.pages, state.entries, state.mapped = pages, #entries, count
     state.updatedAt, state.duration = os.clock(), os.clock()-started
     return true
 end
