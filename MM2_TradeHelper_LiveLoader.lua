@@ -7,7 +7,7 @@ if previousEngine and type(previousEngine.Stop) == "function" then
     pcall(previousEngine.Stop)
 end
 local ROOT = "https://raw.githubusercontent.com/Liberator481993/MM2-HUB/feature/live-supreme-engine/"
-local CACHE_BUSTER = "?v=20261129m"
+local CACHE_BUSTER = "?v=20261129n"
 
 local function fetchAndCompile(path)
     local source = game:HttpGet(ROOT .. path .. CACHE_BUSTER)
