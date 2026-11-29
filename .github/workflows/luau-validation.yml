@@ -13,9 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: luau-validation-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   compile:
