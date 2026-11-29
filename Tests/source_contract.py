@@ -49,7 +49,7 @@ check("bridge swaps database only after validation", UI.find("if not dbOk or #ne
 check("trade polling is enabled", "task.wait(1.5)" in UI)
 check("inventory polling is enabled", "task.wait(5)" in UI)
 check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
-check("history is not presented as real", "История трейдов пока не записывается" in UI or "История трейдов пока не записывается" in README)
+check("history is not presented as real", "Trade history is not persisted" in README)
 
 # User-facing instructions must stay aligned with the actual loader.
 loader_version = re.search(r'CACHE_BUSTER\\s*=\\s*"\\?v=([^"]+)"', LOADER)
