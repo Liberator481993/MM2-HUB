@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Source-level contract checks for MM2 Trade Helper.
+
+These checks do not replace Luau compilation or an in-game executor run.
+They protect important integration and data-safety guarantees from accidental
+regressions while the project is edited in GitHub.
+"""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = (ROOT / "Modules/SupremeEngine.lua").read_text(encoding="utf-8")
+UI = (ROOT / "MM2_TradeHelper_UI.lua").read_text(encoding="utf-8")
+LOADER = (ROOT / "MM2_TradeHelper_LiveLoader.lua").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+
+checks = []
+
+def check(name, condition):
+    checks.append((name, bool(condition)))
+
+# Loader integrity: both modules must come from the same branch and version.
+check("loader fetches Supreme engine", 'fetchAndCompile("Modules/SupremeEngine.lua")' in LOADER)
+check("loader fetches UI", 'fetchAndCompile("MM2_TradeHelper_UI.lua")' in LOADER)
+check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\\s*=\\s*"\\?v=[^"]+"', LOADER)))
+
+# Engine public API and defensive value handling.
+for method in (
+    "Load", "GetValueByName", "GetValueByTile", "GetItemDatabase",
+    "GetInventory", "GetTrade", "SetFairPercent", "SetValuationSystem",
+    "GetStatus", "SelfTest", "Stop",
+):
+    check(f"engine exposes {method}", f"function Engine.{method}(" in ENGINE)
+
+check("UTF-8 multiplication quantity is handled", 's:sub(1, 2) == "×"' in ENGINE and 's:sub(-2) == "×"' in ENGINE)
+check("quantity is bounded", "n > 1000000" in ENGINE)
+check("unknown inventory items remain visible", "unknown=not value" in ENGINE)
+check("duplicate inventory quantities affect totals", "tonumber(value) or 0) * quantity" in ENGINE)
+check("ambiguous names are rejected", "nameMap[n] = false" in ENGINE)
+check("unmatched values are not guessed", "refusing guessed values" in ENGINE)
+check("partial category outages retain old values", "not parsedByCategory[oldEntry.category]" in ENGINE)
+check("failed empty load does not publish", "if count == 0 then" in ENGINE and "values, byName, byImage, dbItems, dbPets = newMapped" in ENGINE)
+check("incomplete trade is not verdict-labeled", "if incomplete then" in ENGINE and "НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" in ENGINE)
+
+# UI integration: keep previous good data and expose live updates.
+check("bridge checks non-empty replacement database", "if not dbOk or #newDB == 0 then" in UI)
+check("bridge swaps database only after validation", UI.find("if not dbOk or #newDB == 0 then") < UI.find("wipe(DB); wipe(DBIndex)"))
+check("trade polling is enabled", "task.wait(1.5)" in UI)
+check("inventory polling is enabled", "task.wait(5)" in UI)
+check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
+check("history is not presented as real", "История трейдов пока не записывается" in UI or "История трейдов пока не записывается" in README)
+
+# User-facing instructions must stay aligned with the actual loader.
+loader_version = re.search(r'CACHE_BUSTER\\s*=\\s*"\\?v=([^"]+)"', LOADER)
+readme_version = re.search(r'MM2_TradeHelper_LiveLoader\\.lua\\?v=([^")]+)', README)
+check("README loadstring cache version matches loader",
+      bool(loader_version and readme_version and loader_version.group(1) == readme_version.group(1)))
+check("README discloses missing runtime verification", "Runtime verification" in README and "not claimed until verified in-game" in README)
+
+failed = [name for name, ok in checks if not ok]
+for name, ok in checks:
+    print(f'{"PASS" if ok else "FAIL"}  {name}')
+print(f"\\n{len(checks) - len(failed)}/{len(checks)} source-contract checks passed")
+if failed:
+    sys.exit(1)
