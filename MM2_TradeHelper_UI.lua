@@ -397,7 +397,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         ["WIN RATE"]="ДОЛЯ ПОБЕД", ["AVG / TRADE"]="СРЕДНЕЕ / ОБМЕН", ["BEST TRADE"]="ЛУЧШИЙ ОБМЕН",
         ["Inventory value · 7 days"]="Стоимость инвентаря · 7 дней", ["Most valuable items"]="Самые ценные предметы",
         ["wins  ·  "]="побед  ·  ", [" fair  ·  "]=" равных  ·  ", [" losses"]=" поражений",
-        ["vs yesterday"]="по сравнению со вчера", ["No real trades recorded yet. History will appear after trade detection is connected."]="Реальных обменов пока нет. История появится после подключения отслеживания обменов.",
+        ["vs yesterday"]="по сравнению со вчера", ["История обменов пока не сохраняется. Текущий обмен можно проверить в Trade Checker."]="Реальных обменов пока нет. История появится после подключения отслеживания обменов.",
         ["Trade history"]="История обменов", ["NOT CONNECTED"]="НЕ ПОДКЛЮЧЕНО",
         ["Export"]="Экспорт", ["Nothing to show"]="Пока нечего показывать",
         ["All"]="Все", ["Godlies"]="Божественные", ["Ancients"]="Древние", ["Chromas"]="Хроматические",
@@ -1141,7 +1141,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	toggle(row(c1, "Trade requests", "Alert when someone sends a trade", 50), S.notifTrade, function(v) setting("notifTrade", v) end)
     	toggle(row(c1, "Item changes", "Alert when items are added or removed", 50), S.notifItems, function(v) setting("notifItems", v) end)
     	toggle(row(c1, "Trade result", "Alert when a trade is accepted or declined", 50), S.notifResult, function(v) setting("notifResult", v) end)
-    	rightAnchor(U.button(row(c1, "Test notification", nil, 84), "Test", "soft", function() U.toast("Test notification — alerts are working", "good", true) end, UDim2.fromOffset(84, 28)))
+    	rightAnchor(U.button(row(c1, "Test notification", nil, 84), "Test", "soft", function() U.toast("Тестовое уведомление: предпросмотр отображается", "good", true) end, UDim2.fromOffset(84, 28)))
     
     	title(sc, "Item information")
     	local c2 = card(sc, 12)
@@ -1574,8 +1574,9 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     	title(sc, "Inventory value · current scan")
     	local ch = card(sc, 14)
-    	local delta = label(ch, "", 12, SEM.good, F.B)
+    	local delta = label(ch, "История изменения стоимости пока не записывается", 12, "sub", F.B)
     	local area = box(ch, UDim2.new(1, 0, 0, 130))
+        area.Visible = false
     	local days = { "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Today" }
     	local n = #days
     	local bars = {}
@@ -1613,7 +1614,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			if v == "WIN" then w = w + 1 elseif v == "FAIR" then fa = fa + 1 else lo = lo + 1 end
     		end
     		sPL(sfmt(pl), (pl > 0) and "good" or ((pl < 0) and "bad" or nil))
-    		sCnt(tostring(#hist)); sAvg(#hist > 0 and sfmt(pl / #hist) or "–"); sBest(sfmt(best), "good")
+    		sCnt(tostring(#hist)); sAvg(#hist > 0 and sfmt(pl / #hist) or "–")
+            sBest(#hist > 0 and sfmt(best) or "–", #hist > 0 and "good" or nil)
     		local tot = math.max(#hist, 1)
     		segs[1].Size = UDim2.new(w / tot, -2, 1, 0)
     		segs[2].Position = UDim2.new(w / tot, 0, 0, 0); segs[2].Size = UDim2.new(fa / tot, -2, 1, 0)
@@ -1627,9 +1629,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			if DBIndex[e[1]] then items[#items + 1] = { e[1], lv } end
     		end
     		series[n] = inv
-    		local d = series[n] - series[n - 1]
-    		delta.Text = ((d >= 0) and "▲ " or "▼ ") .. sfmt(d) .. " vs yesterday"
-    		delta.TextColor3 = getColor((d >= 0) and "good" or "bad")
+    		delta.Text = "История изменения стоимости пока не записывается"
+    		delta.TextColor3 = getColor("sub")
     
     		clear(tops)
     		table.sort(items, function(a, b) return a[2] > b[2] end)
