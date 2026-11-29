@@ -7,9 +7,8 @@ local HttpService = game:GetService("HttpService")
 
 local Engine = {}
 local CATEGORIES = {
-    "sets", "uniques", "evos", "ancients", "vintages", "chromas",
-    "godlies", "legendaries", "rares", "uncommons", "commons",
-    "pets", "misc", "untradables"
+    "uniques", "ancients", "vintages", "chromas", "godlies",
+    "legendaries", "rares", "uncommons", "commons", "pets", "misc"
 }
 local VALUE_CATEGORIES = {
     uniques=true, ancients=true, vintages=true, chromas=true, godlies=true,
@@ -469,8 +468,8 @@ function Engine.Load(force)
         end
     end
     if stopped then return failLoad("stopped") end
-    if #failed > 0 or pages ~= #CATEGORIES then
-        return failLoad("Incomplete Supreme response ("..pages.."/"..#CATEGORIES.."): "..table.concat(failed, "; "))
+    if pages == 0 then
+        return failLoad("Supreme Values did not return any usable category page: " .. table.concat(failed, "; "))
     end
     if #entries == 0 then
         local parsed = {}
@@ -494,16 +493,45 @@ function Engine.Load(force)
     local database, dbError = loadDatabase()
     if not database then return failLoad(dbError) end
     local newMapped, newNames, newImages = buildMapping(entries, database)
+    -- If a category did not load or returned no usable cards, retain its last
+    -- good mappings rather than making an entire group of inventory items lose
+    -- their prices during a temporary source outage.
+    if hadValues then
+        for key, oldEntry in pairs(values) do
+            if type(oldEntry) == "table"
+                and (not parsedByCategory[oldEntry.category] or parsedByCategory[oldEntry.category] == 0)
+                and newMapped[key] == nil then
+                newMapped[key] = oldEntry
+            end
+        end
+        for key, oldEntry in pairs(byName) do
+            if type(oldEntry) == "table"
+                and (not parsedByCategory[oldEntry.category] or parsedByCategory[oldEntry.category] == 0)
+                and newNames[key] == nil then
+                newNames[key] = oldEntry
+            end
+        end
+        for key, oldEntry in pairs(byImage) do
+            if type(oldEntry) == "table"
+                and (not parsedByCategory[oldEntry.category] or parsedByCategory[oldEntry.category] == 0)
+                and newImages[key] == nil then
+                newImages[key] = oldEntry
+            end
+        end
+    end
     local count = 0
     for _, mappedEntry in pairs(newMapped) do if type(mappedEntry) == "table" then count=count+1 end end
     if count == 0 then
         return failLoad("Supreme values were parsed, but no exact MM2 database records matched; refusing guessed values")
     end
     values, byName, byImage, dbItems, dbPets = newMapped, newNames, newImages, database.Item, database.Pets or {}
-    state.status, state.refreshing, state.error = "ready", false, nil
+    local partialError = #failed > 0
+        and ("Partial Supreme response (" .. pages .. "/" .. #CATEGORIES .. "): " .. table.concat(failed, "; "))
+        or nil
+    state.status, state.refreshing, state.error = "ready", false, partialError
     state.pages, state.entries, state.mapped = pages, #entries, count
     state.updatedAt, state.updatedAtWall, state.duration = os.clock(), os.time(), os.clock()-started
-    return true
+    return true, partialError
 end
 
 function Engine.GetValueByName(name)
