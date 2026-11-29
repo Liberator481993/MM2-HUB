@@ -242,6 +242,11 @@ local function buildMapping(entries, database)
 end
 
 function Engine.Load(force)
+    if state.selfTestStatus and state.selfTestStatus ~= "passed" then
+        state.status = "failed"
+        state.error = "Engine self-test " .. tostring(state.selfTestStatus)
+        return false, state.error
+    end
     if state.status == "loading" then return false, "already loading" end
     if not force and state.status == "ready" and os.clock() - state.updatedAt < 900 then return true end
     state.status, state.error = "loading", nil
