@@ -614,7 +614,7 @@ function Engine.GetItemDatabase()
                 trend=entry.stability or "Unknown",
                 trendT=entry.stability or "Unknown",
                 trendG="▬",
-                origin=entry.origin ~= "" and entry.origin or "Supreme Values"
+                origin=(entry.origin and entry.origin ~= "") and entry.origin or "Supreme Values"
             }
         end
     end
@@ -828,6 +828,38 @@ local function readTile(tile)
     local quantity = amountNode and parseQuantity(amountNode.Text) or 1
     return name, quantity
 end
+function Engine.RefreshInventoryTiles()
+    if stopped then return 0 end
+    local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return 0 end
+    local seen, updated = {}, 0
+    for _, tile in ipairs(playerGui:GetDescendants()) do
+        if tile:IsA("GuiObject") and not seen[tile] then
+            local container = tile:FindFirstChild("Container")
+            local icon = container and container:FindFirstChild("Icon")
+            if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+                local current, inInventory, inTrade = tile, false, false
+                while current and current ~= playerGui do
+                    local name = tostring(current.Name):lower()
+                    if name:find("trade", 1, true) then inTrade = true break end
+                    if name:find("inventory", 1, true) or name:find("itemgrid", 1, true) then
+                        inInventory = true
+                    end
+                    current = current.Parent
+                end
+                if inInventory and not inTrade and isVisible(tile) then
+                    seen[tile] = true
+                    local name, quantity = readTile(tile)
+                    local value, tier = Engine.GetValueByTile(tile, name)
+                    applyValueBadge(tile, value, quantity, tier)
+                    updated = updated + 1
+                end
+            end
+        end
+    end
+    return updated
+end
+
 local function scanOffer(offer)
     local container = offer and offer:FindFirstChild("Container")
     if not container then return {}, 0, 0, 0 end
