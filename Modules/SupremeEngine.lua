@@ -658,36 +658,47 @@ function Engine.GetInventory()
     if not ok or type(module) ~= "table" then return {}, "InventoryModule require failed" end
     local data = type(module.MyInventory)=="table" and module.MyInventory.Data or nil
     if type(data) ~= "table" then return {}, "MyInventory.Data missing" end
+
     local result, total, known, unknown = {}, 0, 0, 0
-    local function scan(collection, kind)
-        if type(collection) ~= "table" then return end
-        for _, group in pairs(collection) do
-            if type(group)=="table" then
-                for itemKey, record in pairs(group) do
-                    if type(record)=="table" then
-                        local item = (kind=="Pet" and dbPets or dbItems)[itemKey]
-                        if item then
-                            local name = displayName(kind, item)
-                            local qty = parseQuantity(record.Amount)
-                            local value, tier, meta = Engine.GetValueByName(name)
-                            if typeof(record.Frame) == "Instance" and record.Frame:IsA("GuiObject") then
-                                applyValueBadge(record.Frame, value, qty, tier)
-                            end
-                            result[#result+1] = {itemName=name, qty=qty, value=value, tier=tier, category=meta and meta.category}
-                            total = total + ((tonumber(value) or 0) * qty)
-                            if value then known=known+qty else unknown=unknown+qty end
-                        end
+    local function scanNode(node, kind)
+        if type(node) ~= "table" then return end
+        local lookup = kind == "Pet" and dbPets or dbItems
+        for itemKey, record in pairs(node) do
+            if type(record) == "table" then
+                local item = lookup[itemKey]
+                local hasRecordFields = record.Amount ~= nil or record.amount ~= nil
+                    or record.Quantity ~= nil or record.Frame ~= nil
+                    or record.ItemName ~= nil or record.Name ~= nil
+                local hasNestedTables = false
+                for _, child in pairs(record) do
+                    if type(child) == "table" then hasNestedTables = true break end
+                end
+                if hasRecordFields or (item and not hasNestedTables) then
+                    local name = item and displayName(kind, item)
+                        or clean(record.ItemName or record.DisplayName or record.Name or itemKey)
+                    if name == "" then name = "Unknown item (" .. tostring(itemKey) .. ")" end
+                    local quantity = parseQuantity(record.Amount or record.amount or record.Quantity or 1)
+                    local value, tier, meta = Engine.GetValueByName(name)
+                    if typeof(record.Frame) == "Instance" and record.Frame:IsA("GuiObject") then
+                        applyValueBadge(record.Frame, value, quantity, tier)
                     end
+                    result[#result+1] = {
+                        itemName=name, qty=quantity, value=value, tier=tier,
+                        category=meta and meta.category, unknown=not value
+                    }
+                    total = total + ((tonumber(value) or 0) * quantity)
+                    if value then known=known+quantity else unknown=unknown+quantity end
+                else
+                    scanNode(record, kind)
                 end
             end
         end
     end
-    scan(data.Weapons, "Item")
-    scan(data.Pets, "Pet")
+    scanNode(data.Weapons, "Item")
+    scanNode(data.Pets, "Pet")
     state.inventory = {items=result, total=total, known=known, unknown=unknown, count=known+unknown}
     return result
 end
-
 local function isVisible(object)
     local current = object
     while current and current:IsA("GuiObject") do
