@@ -23,7 +23,8 @@ local RARITY = {
 local BASE = "https://supremevalues.com/mm2/"
 local player = Players.LocalPlayer
 local state = {
-    status="idle", error=nil, refreshing=false, updatedAt=0, duration=0, pages=0,
+    status="idle", error=nil, refreshing=false, updatedAt=0, updatedAtWall=0,
+    fairPercent=5, duration=0, pages=0,
     entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
 }
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
@@ -501,7 +502,7 @@ function Engine.Load(force)
     values, byName, byImage, dbItems, dbPets = newMapped, newNames, newImages, database.Item, database.Pets or {}
     state.status, state.refreshing, state.error = "ready", false, nil
     state.pages, state.entries, state.mapped = pages, #entries, count
-    state.updatedAt, state.duration = os.clock(), os.clock()-started
+    state.updatedAt, state.updatedAtWall, state.duration = os.clock(), os.time(), os.clock()-started
     return true
 end
 
@@ -667,7 +668,7 @@ local function updateTradeSummary(parent, tradeData)
     local diff = tradeData.theirTotal - tradeData.mineTotal
     local base = math.max(tradeData.theirTotal, tradeData.mineTotal)
     local verdict = "FAIR"
-    if base > 0 and math.abs(diff) > base * 0.05 then
+    if base > 0 and math.abs(diff) > base * (tonumber(state.fairPercent) or 5) / 100 then
         verdict = diff > 0 and "WIN" or "LOSE"
     end
     label.Text = "ОТДАЁШЬ " .. formatValue(tradeData.mineTotal)
@@ -835,6 +836,12 @@ function Engine.GetTrade()
     return state.trade
 end
 
+function Engine.SetFairPercent(value)
+    local percent = tonumber(value)
+    if not percent then return false end
+    state.fairPercent = math.clamp(percent, 0, 15)
+    return true
+end
 function Engine.GetStatus()
     local copy={}
     for k,v in pairs(state) do copy[k]=v end
