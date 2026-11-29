@@ -34,6 +34,7 @@ for method in (
     check(f"engine exposes {method}", f"function Engine.{method}(" in ENGINE)
 
 check("UTF-8 multiplication quantity is handled", 's:sub(1, 2) == "×"' in ENGINE and 's:sub(-2) == "×"' in ENGINE)
+check("Chroma rarity metadata is normalized in display names", 'rarity == "chroma"' in ENGINE and 'Chroma rarity display-name normalization failed' in ENGINE)
 check("quantity is bounded", "n > 1000000" in ENGINE)
 check("unknown inventory items remain visible", "unknown=not value" in ENGINE)
 check("duplicate inventory quantities affect totals", "tonumber(value) or 0) * quantity" in ENGINE)
