@@ -742,7 +742,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	U.monogram(c, it, 44).Position = UDim2.fromOffset(10, 13)
     	label(c, it.name, 12, "text", F.B, { Size = UDim2.new(1, -74, 0, 16), Position = UDim2.fromOffset(62, 10), TextTruncate = AT_END, TextWrapped = false })
     	label(c, it.rarity .. " · " .. it.cat, 10, RarityColor[it.rarity] or WHITE, F.M, { Size = UDim2.new(1, -74, 0, 14), Position = UDim2.fromOffset(62, 28), TextTruncate = AT_END, TextWrapped = false })
-    	label(c, fmt(unitValue(it.name)), 12, "accent", F.B, { Size = UDim2.new(1, -74, 0, 16), Position = UDim2.fromOffset(62, 45), TextWrapped = false })
+    	label(c, DBIndex[it.name] and fmt(unitValue(it.name)) or "НЕТ ЦЕНЫ", 12, DBIndex[it.name] and "accent" or "warn", F.B, { Size = UDim2.new(1, -74, 0, 16), Position = UDim2.fromOffset(62, 45), TextWrapped = false })
     	if qty and qty > 1 then
     		label(c, "×" .. qty, 11, "sub", F.B, { Size = UDim2.fromOffset(34, 14), Position = UDim2.new(1, -8, 0, 8), AnchorPoint = Vector2.new(1, 0), TextXAlignment = RIGHT })
     	end
@@ -757,8 +757,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	if it then U.monogram(f, it, 32).Position = UDim2.fromOffset(8, 9) end
     	local u = unitValue(name)
     	label(f, name, 12, "text", F.B, { Size = UDim2.new(1, -124, 0, 16), Position = UDim2.fromOffset(48, 7), TextTruncate = AT_END, TextWrapped = false })
-    	label(f, (it and it.rarity or "?") .. " · " .. fmt(u, opt.cur), 10, "sub", F.R, { Size = UDim2.new(1, -124, 0, 14), Position = UDim2.fromOffset(48, 27), TextTruncate = AT_END, TextWrapped = false })
-    	label(f, fmt(u * qty, opt.cur), 12, "accent", F.B, { Size = UDim2.fromOffset(72, 16), Position = UDim2.new(1, -8, 0, 7), AnchorPoint = Vector2.new(1, 0), TextXAlignment = RIGHT, TextWrapped = false })
+    	label(f, (it and it.rarity or "Без оценки") .. " · " .. (it and fmt(u, opt.cur) or "нет цены"), 10, "sub", F.R, { Size = UDim2.new(1, -124, 0, 14), Position = UDim2.fromOffset(48, 27), TextTruncate = AT_END, TextWrapped = false })
+    	label(f, it and fmt(u * qty, opt.cur) or "—", 12, it and "accent" or "warn", F.B, { Size = UDim2.fromOffset(72, 16), Position = UDim2.new(1, -8, 0, 7), AnchorPoint = Vector2.new(1, 0), TextXAlignment = RIGHT, TextWrapped = false })
     	if opt.edit then
     		local st = box(f, UDim2.fromOffset(98, 20), { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -5) })
     		hlist(st, 2)
@@ -1280,16 +1280,34 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		setters[name] = set
     	end
     	addChip("All")
+    	addChip("Без цены")
     	for _, c in ipairs(Cats) do addChip(c) end
     
     	local gridF = U.grid(sc, 150, 70, 8)
     	local function render()
     		clear(gridF)
-    		local list, n, total, uniq = {}, 0, 0, 0
+    		local grouped, n, total, unknown = {}, 0, 0, 0
     		for _, e in ipairs(Bridge.GetInventory()) do
-    			local it = DBIndex[e[1]]
-    			n = n + e[2]; uniq = uniq + 1; total = total + unitValue(e[1]) * e[2]
-    			if it and (cat == "All" or it.cat == cat) and (q == "" or it.name:lower():find(q, 1, true)) then list[#list + 1] = { it, e[2] } end
+    			local name, qty = e[1], e[2] or 1
+    			local it = DBIndex[name]
+    			n = n + qty
+    			total = total + unitValue(name) * qty
+    			if not it then unknown = unknown + qty end
+    			local entry = grouped[name]
+    			if not entry then
+    				entry = { item = it or { name=name, rarity="Unknown", cat="Без цены" }, qty=0, known=it~=nil }
+    				grouped[name] = entry
+    			end
+    			entry.qty = entry.qty + qty
+    		end
+    		local list = {}
+    		for _, entry in pairs(grouped) do
+    			local it = entry.item
+    			local matchesCategory = entry.known and (cat == "All" or it.cat == cat)
+    				or (not entry.known and (cat == "All" or cat == "Без цены"))
+    			if matchesCategory and (q == "" or it.name:lower():find(q, 1, true)) then
+    				list[#list + 1] = { it, entry.qty, entry.known }
+    			end
     		end
     		table.sort(list, function(a, b)
     			if sort == "Name A–Z" then return a[1].name < b[1].name end
@@ -1302,7 +1320,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     			return a[1].name < b[1].name
     		end)
     		big.Text = fmt(total)
-    		sub.Text = n .. " items  ·  " .. uniq .. " unique  ·  showing " .. #list
+    		sub.Text = n .. " items  ·  " .. #grouped .. " unique  ·  showing " .. #list
+    			.. (unknown > 0 and ("  ·  " .. unknown .. " без цены") or "")
     		for _, e in ipairs(list) do U.itemCard(gridF, e[1], e[2]) end
     	end
     	Bus.on("invfilter", render); Bus.on("values", render); Bus.on("inventory", render)
