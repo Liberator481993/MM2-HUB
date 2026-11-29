@@ -1241,8 +1241,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local slot = card(sc, 12)
     	local st = new("UIStroke", { Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, slot)
     	bind(st, "Color", "accent")
-    	label(slot, "Supreme Trade Checker plugs in here", 12, "text", F.B)
-    	label(slot, "Feed the real trade through Bridge.GetSample(): { theirs = {{name, qty}}, mine = {{name, qty}} }, then fire Bus 'values'. Totals, duplicates and the verdict update automatically.", 11, "sub", F.R)
+    	label(slot, "Автоматическое чтение активного TradeGUI", 12, "text", F.B)
+    	label(slot, "Trade Helper проверяет обе стороны каждые 1,5 секунды. Предметы без подтверждённой цены отдельно помечаются и не получают выдуманный Value.", 11, "sub", F.R)
     	render()
     end
     
@@ -1414,7 +1414,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		busy = true; upd.Text = "Updating…"
     		fill.Size = UDim2.new(0, 0, 1, 0)
     		tween(fill, { Size = UDim2.new(1, 0, 1, 0) }, 1.4, Enum.EasingStyle.Sine)
-    		Bridge.UpdateDatabase(function(ok)
+    		Bridge.UpdateDatabase(function(ok, loadError)
     			busy = false; upd.Text = "Update"
     			stamp.Text = ok and ("Supreme Values · " .. os.date("%H:%M:%S")) or ("Ошибка: " .. tostring(loadError or loaded or "unknown"))
     			Bus.fire("values")
