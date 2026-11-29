@@ -1136,14 +1136,15 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         local total = tonumber(cached.total) or 0
         local known = tonumber(cached.known) or 0
         local unknown = tonumber(cached.unknown) or 0
+        local stale = os.clock() - (tonumber(cached.cachedAt) or 0) >= PLAYER_BADGE_STALE_SECONDS
         if known <= 0 and unknown > 0 then
             badge.Text = "◆ N/A"
-        elseif unknown > 0 then
+        elseif unknown > 0 or stale then
             badge.Text = "◆ ≈ " .. fmt(total, "Value")
         else
             badge.Text = "◆ " .. fmt(total, "Value")
         end
-        return os.clock() - (tonumber(cached.cachedAt) or 0) < PLAYER_BADGE_STALE_SECONDS
+        return not stale
     end
 
     local function refreshNativePlayerTotals()
