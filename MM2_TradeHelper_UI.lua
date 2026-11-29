@@ -976,6 +976,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     function U.destroy()
     	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
     	wipe(conns)
+    	if LiveEngine and LiveEngine.Stop then pcall(LiveEngine.Stop) end
     	if gui then gui:Destroy() end
     	genv.MM2TH = nil
     end
