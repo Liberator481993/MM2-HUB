@@ -45,8 +45,15 @@ end
 local function parseNumber(v)
     if v == nil then return nil end
     local s = tostring(v):gsub("[,%s]", "")
+    local suffix = s:match("([kKmM])$")
+    if suffix then s = s:sub(1, -2) end
     if s == "" or not s:match("^%d+%.?%d*$") then return nil end
-    return tonumber(s)
+    local n = tonumber(s)
+    if suffix then
+        local unit = suffix:lower()
+        n = n * (unit == "k" and 1000 or 1000000)
+    end
+    return n
 end
 local function parseQuantity(v)
     local s = tostring(v or ""):gsub("[%s,]", "")
@@ -176,12 +183,32 @@ local function parseCategory(category, html, out)
             out[#out+1] = {
                 category=category, name=name, value=value, tier=tier,
                 image=textOf(imageAlt), origin=origin,
-                year=card:match([=[data%-year=["'](%d%d%d%d)]=]),
+                year=card:match([=[data%-year=["'](%d%d%d%d)]=]) or origin:match("(%d%d%d%d)"),
                 class=textOf(card:match("Class%s*%-%s*<b>(.-)</b>") or card:match([=[data%-class=["']([^"']+)["']]=]))
             }
             return 1
         end
         return 0
+    end
+
+    -- Primary delimiter used by the current Supreme site: every item row starts
+    -- with its own /media/mm2<category>/ image. This survives card-layout/CSS changes.
+    local iconTags = {}
+    local iconPos = 1
+    while true do
+        local a, b = html:find("<[%a][^>]-/media/mm2[%a]+/[^>]*>", iconPos)
+        if not a then break end
+        iconTags[#iconTags+1] = {start=a, finish=b}
+        iconPos = b + 1
+    end
+    if #iconTags > 0 then
+        local iconCount = 0
+        for i, icon in ipairs(iconTags) do
+            local nextIcon = iconTags[i+1]
+            local finish = nextIcon and nextIcon.start or (#html + 1)
+            iconCount = iconCount + parseCard(html:sub(icon.finish + 1, finish - 1))
+        end
+        if iconCount > 0 then return iconCount end
     end
 
     local count = 0
