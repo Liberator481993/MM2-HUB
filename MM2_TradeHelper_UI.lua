@@ -1468,6 +1468,16 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	local function render()
     		clear(list)
     		local n = 0
+    		local engineStatus = LiveEngine and LiveEngine.GetStatus() or nil
+    		if #Bridge.GetItemDB() > 0 then
+    			stamp.Text = "Supreme Values · " .. os.date("%H:%M:%S")
+    		elseif engineStatus and engineStatus.error then
+    			stamp.Text = "Ошибка: " .. tostring(engineStatus.error)
+    		elseif engineStatus and engineStatus.status == "loading" then
+    			stamp.Text = "Загружаю цены Supreme Values…"
+    		else
+    			stamp.Text = "Ожидание загрузки Supreme Values…"
+    		end
     		for _, it in ipairs(Bridge.GetItemDB()) do
     			if (cat == "All" or it.cat == cat) and (q == "" or it.name:lower():find(q, 1, true)) then
     				n = n + 1
@@ -1593,7 +1603,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		for _, e in ipairs(Bridge.GetInventory()) do
     			local lv = unitValue(e[1]) * e[2]
     			inv = inv + lv
-    			items[#items + 1] = { e[1], lv }
+    			if DBIndex[e[1]] then items[#items + 1] = { e[1], lv } end
     		end
     		series[n] = inv
     		local d = series[n] - series[n - 1]
