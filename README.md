@@ -13,7 +13,7 @@ The loader fetches the UI and the live Supreme Values engine from the same branc
 ## Live data pipeline
 
 - Supreme Values pages are fetched from `https://www.supremevalues.com/mm2/`.
-- The engine requires all 14 category pages to load and at least 300 parsed value entries; partial data is rejected.
+- The engine fetches the 14 Supreme category pages, parses item rows from their image-path delimiters (with HTML-layout fallbacks), and keeps every exact item match it can verify. Unknown or ambiguous items stay unvalued instead of blocking all successfully matched prices.
 - Values are matched against `ReplicatedStorage.Database.Sync` using item name, item type, rarity, year, Chroma flag and, where available, Roblox asset image ID.
 - Ambiguous matches are left unvalued instead of guessing.
 - Inventory is read from `ReplicatedStorage.Modules.InventoryModule` → `MyInventory.Data.Weapons/Pets`; verified numeric values are shown on actual inventory item tiles.
