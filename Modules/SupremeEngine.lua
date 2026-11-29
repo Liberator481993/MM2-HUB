@@ -357,6 +357,7 @@ local function buildMapping(entries, database)
                 name=name, value=value, tier=tier, category=category, dbKey=key,
                 demand=source and source.demand,
                 stability=source and source.stability,
+                trendG=source and source.trendG,
                 rarityScore=source and source.rarityScore,
                 origin=source and source.origin
             }
@@ -414,11 +415,18 @@ local function buildMapping(entries, database)
             end
             -- Keep an ID-specific mapping even when a shared display name is
             -- ambiguous (most importantly: normal vs Chroma variants).
+            local stabilityText = tostring(entry.stability or ""):lower()
+            local trendGlyph = (stabilityText:find("rising", 1, true)
+                or stabilityText:find("increasing", 1, true)
+                or stabilityText:find("up", 1, true)) and "↑"
+                or ((stabilityText:find("falling", 1, true)
+                    or stabilityText:find("decreasing", 1, true)
+                    or stabilityText:find("down", 1, true)) and "↓" or "▬")
             local mappedEntry = {
                 name=display, value=entry.value, tier=entry.tier,
                 category=category, dbKey=candidate.id, chroma=chroma,
                 demand=entry.demand, stability=entry.stability,
-                rarityScore=entry.rarityScore, origin=entry.origin
+                trendG=trendGlyph, rarityScore=entry.rarityScore, origin=entry.origin
             }
             mapped[candidate.kind .. ":" .. candidate.id] = mappedEntry
             local image = assetId(candidate.item.Image or candidate.item.ImageId or candidate.item.ImageID)
@@ -613,7 +621,7 @@ function Engine.GetItemDatabase()
                 rarityScore=entry.rarityScore or "Unknown",
                 trend=entry.stability or "Unknown",
                 trendT=entry.stability or "Unknown",
-                trendG="▬",
+                trendG=entry.trendG or "▬",
                 origin=(entry.origin and entry.origin ~= "") and entry.origin or "Supreme Values"
             }
         end
@@ -941,6 +949,8 @@ end
 function Engine.SelfTest()
     assert(parseNumber("4,600") == 4600, "comma-separated value parsing failed")
     assert(parseNumber("0.025") == 0.025, "fractional value parsing failed")
+    assert(parseNumber("1.5K") == 1500 and parseNumber("2M") == 2000000,
+        "K/M value suffix parsing failed")
     assert(parseQuantity("× 3") == 3 and parseQuantity("×3") == 3 and parseQuantity("3×") == 3,
         "multiplication-sign stack parsing failed")
     assert(parseQuantity("x2") == 2 and parseQuantity("4x") == 4 and parseQuantity("x 5") == 5,
@@ -949,6 +959,11 @@ function Engine.SelfTest()
     local base, kind, year = splitName("Swirly Gun (2021)")
     assert(base == "Swirly" and kind == "Gun" and year == "2021", "weapon variant parsing failed")
     assert(assetId("rbxassetid://123456789") == "123456789", "asset ID parsing failed")
+    local fixtureItems = {}
+    local fixtureHtml = [=[<div class="itemcolumn"><div class="itemhead">MM2TH Fixture Knife</div><span>Value - 123</span><span>Origin - Test</span></div>]=]
+    assert(parseCategory("godlies", fixtureHtml, fixtureItems) == 1
+        and fixtureItems[1].name == "MM2TH Fixture Knife"
+        and fixtureItems[1].value == 123, "Supreme HTML card parser failed")
     return true
 end
 local selfTestOk, selfTestError = pcall(Engine.SelfTest)
