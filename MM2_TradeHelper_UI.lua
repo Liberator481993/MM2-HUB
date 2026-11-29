@@ -1044,15 +1044,15 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	title(sc, "Modules", "LIVE BRIDGE")
     	local mc = card(sc, 12)
     	local mods = {
-    		{ "helper", "Trade Helper overlay", "Item info and notifications in trades" },
-    		{ "checker", "Trade Checker", "WIN / FAIR / LOSE evaluation" },
-    		{ "inventory", "Inventory values", "Prices on your inventory items" },
-    		{ "autoprice", "Auto price update", "Refresh values in background" },
-    		{ "warnings", "Unfair trade warnings", "Alert when a trade is bad for you" },
+    		{ "Trade UI overlay", "Item prices and both-side totals in active trades", "LIVE", "good" },
+    		{ "Trade Checker", "Automatic refresh when offer contents change", "LIVE", "good" },
+    		{ "Inventory values", "Native inventory badges and the in-app inventory list", "LIVE", "good" },
+    		{ "Auto price update", "Refresh Supreme Values every 15 minutes", "LIVE", "good" },
+    		{ "Trade notifications", "Request and completed-trade alerts are not connected", "PARTIAL", "warn" },
     	}
     	for _, m in ipairs(mods) do
-    		local r = row(mc, m[2], m[3], 50)
-    		toggle(r, S.modules[m[1]], function(v) S.modules[m[1]] = v; save(); Bus.fire("modules") end)
+    		local r = row(mc, m[1], m[2], 76)
+    		U.badge(r, m[3], m[4])
     	end
     
     	title(sc, "Recent trades")
@@ -1063,9 +1063,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		local n, tot = 0, 0
     		for _, e in ipairs(Bridge.GetInventory()) do n = n + e[2]; tot = tot + unitValue(e[1]) * e[2] end
     		sItems(tostring(n)); sValue(fmt(tot))
-    		local act, all = 0, 0
-    		for _, v in pairs(S.modules) do all = all + 1; if v then act = act + 1 end end
-    		sMods(act .. " / " .. all)
+    		sMods("4 / 5")
     		local hist = Bridge.GetHistory()
     		sTrades(tostring(#hist))
     		clear(rc)
@@ -1136,7 +1134,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     	local function setting(key, v) S[key] = v; save(); refresh() end
     
-    	title(sc, "Notifications")
+    	title(sc, "Notifications", "PARTIAL")
     	local c1 = card(sc, 12)
     	toggle(row(c1, "Trade requests", "Alert when someone sends a trade", 50), S.notifTrade, function(v) setting("notifTrade", v) end)
     	toggle(row(c1, "Item changes", "Alert when items are added or removed", 50), S.notifItems, function(v) setting("notifItems", v) end)
