@@ -20,12 +20,10 @@ checks = []
 def check(name, condition):
     checks.append((name, bool(condition)))
 
-# Loader integrity: both modules must come from the same branch and version.
 check("loader fetches Supreme engine", 'fetchAndCompile("Modules/SupremeEngine.lua")' in LOADER)
 check("loader fetches UI", 'fetchAndCompile("MM2_TradeHelper_UI.lua")' in LOADER)
 check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\s*=\s*"\?v=[^"]+"', LOADER)))
 
-# Engine public API and defensive value handling.
 for method in (
     "Load", "GetValueByName", "GetValueByTile", "GetItemDatabase",
     "GetInventory", "GetTrade", "SetFairPercent", "SetValuationSystem",
@@ -43,7 +41,6 @@ check("partial category outages retain old values", "not parsedByCategory[oldEnt
 check("failed empty load does not publish", "if count == 0 then" in ENGINE and "values, byName, byImage, dbItems, dbPets = newMapped" in ENGINE)
 check("incomplete trade is not verdict-labeled", "if incomplete then" in ENGINE and "НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" in ENGINE)
 
-# UI integration: keep previous good data and expose live updates.
 check("bridge checks non-empty replacement database", "if not dbOk or #newDB == 0 then" in UI)
 check("bridge swaps database only after validation", UI.find("if not dbOk or #newDB == 0 then") < UI.find("wipe(DB); wipe(DBIndex)"))
 check("trade polling is enabled", "task.wait(1.5)" in UI)
@@ -51,7 +48,6 @@ check("inventory polling is enabled", "task.wait(5)" in UI)
 check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
 check("history is not presented as real", "Trade history is not persisted" in README)
 
-# User-facing instructions must stay aligned with the actual loader.
 loader_version = re.search(r'CACHE_BUSTER\s*=\s*"\?v=([^"]+)"', LOADER)
 readme_version = re.search(r'MM2_TradeHelper_LiveLoader\.lua\?v=([^")]+)', README)
 check("README loadstring cache version matches loader",
@@ -61,6 +57,6 @@ check("README discloses missing runtime verification", "Runtime verification" in
 failed = [name for name, ok in checks if not ok]
 for name, ok in checks:
     print(f'{"PASS" if ok else "FAIL"}  {name}')
-print(f"\\n{len(checks) - len(failed)}/{len(checks)} source-contract checks passed")
+print(f"\n{len(checks) - len(failed)}/{len(checks)} source-contract checks passed")
 if failed:
     sys.exit(1)
