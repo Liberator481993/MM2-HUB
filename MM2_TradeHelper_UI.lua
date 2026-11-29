@@ -1515,7 +1515,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     				pad(det, 12, 0, 12, 10); vlist(det, 2)
     				label(det, "Demand: " .. it.demand .. "   ·   Trend: " .. it.trendG .. " " .. it.trendT, 11, "sub", F.M)
     				label(det, "Obtained: " .. it.origin, 11, "sub", F.M)
-    				label(det, "Base value: " .. fmt(it.value, "Value") .. "   ≈ " .. fmt(it.value, "USD") .. " / " .. fmt(it.value, "Robux"), 11, "sub", F.M)
+    				label(det, "Base value: " .. fmt(it.value, "Value"), 11, "sub", F.M)
     				head.Activated:Connect(function()
     					det.Visible = not det.Visible
     					chev.Text = det.Visible and "⌄" or "›"
@@ -1896,6 +1896,15 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                             end
                         end
                         task.wait(1.5)
+                    end
+                end)
+                task.spawn(function()
+                    while genv.MM2TH and genv.MM2TH.Bridge == Bridge do
+                        if LiveEngine and LiveEngine.GetStatus().status == "ready"
+                            and type(LiveEngine.RefreshInventoryTiles) == "function" then
+                            pcall(LiveEngine.RefreshInventoryTiles)
+                        end
+                        task.wait(5)
                     end
                 end)
                 task.spawn(function()
