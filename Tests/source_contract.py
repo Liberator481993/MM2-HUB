@@ -28,7 +28,8 @@ check("loader has cache-busting version", bool(re.search(r'CACHE_BUSTER\s*=\s*"\
 
 for method in (
     "Load", "GetValueByName", "GetValueByTile", "GetItemDatabase",
-    "GetInventory", "GetTrade", "SetFairPercent", "SetValuationSystem",
+    "GetInventory", "GetPlayerInventory", "GetCachedPlayerInventory",
+    "GetPlayerInventoryError", "GetTrade", "SetFairPercent", "SetValuationSystem",
     "GetStatus", "SelfTest", "Stop",
 ):
     check(f"engine exposes {method}", f"function Engine.{method}(" in ENGINE)
@@ -44,13 +45,30 @@ check("partial category outages retain old values", "not parsedByCategory[oldEnt
 check("failed empty load does not publish", "if count == 0 then" in ENGINE and "values, byName, byImage, dbItems, dbPets = newMapped" in ENGINE)
 check("incomplete trade is not verdict-labeled", "if incomplete then" in ENGINE and "НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" in ENGINE)
 
+check("other-player inventory uses MM2 profile remote", 'FindFirstChild("GetFullInventory")' in ENGINE and "remote:InvokeServer(targetPlayer.Name)" in ENGINE)
+check("profile inventory reads MM2 Weapons Owned", "profile.Weapons.Owned" in ENGINE)
+check("profile inventory reads MM2 Pets Owned", "profile.Pets.Owned" in ENGINE)
+check("profile unique and evolution items are included", "profile.Uniques" in ENGINE and "XPRequired" in ENGINE)
+check("player profile inventory cache is bounded", "PLAYER_INVENTORY_CACHE_SECONDS = 90" in ENGINE and "PLAYER_INVENTORY_RETRY_SECONDS = 25" in ENGINE)
+check("player profile scan is serialized", "playerInventoryBusy[cacheKey]" in ENGINE)
+check("profile scans stop cleanly after unload", 'if stopped then\n        playerInventoryBusy[cacheKey] = nil' in ENGINE)
+check("profile GUI item tiles receive native value badges", 'name:find("viewprofile", 1, true)' in ENGINE)
+check("player inventory never estimates unknown items as known values", "unknown=not value" in ENGINE and "status=unknown > 0 and \"partial\" or \"ready\"" in ENGINE)
+
 check("bridge checks non-empty replacement database", "if not dbOk or #newDB == 0 then" in UI)
 check("bridge swaps database only after validation", UI.find("if not dbOk or #newDB == 0 then") < UI.find("wipe(DB); wipe(DBIndex)"))
 check("UI destroy stops engine", "if LiveEngine and LiveEngine.Stop then pcall(LiveEngine.Stop) end" in UI)
 check("UI destroy clears global handle", "genv.MM2TH = nil" in UI)
+check("UI bridge exposes other-player inventory scans", "function Bridge.GetPlayerInventory(target, force)" in UI and "function Bridge.GetCachedPlayerInventory(target)" in UI)
+check("native player list totals are displayed", '"__MM2TH_PlayerTotal"' in UI and "refreshNativePlayerTotals" in UI)
+check("partial and stale player totals are marked approximate", '"◆ ≈ " .. fmt(total, "Value")' in UI)
+check("player inventory scans only visible leaderboard rows", "isNativeGuiVisible(row, playerGui)" in UI and "belongsToPlayerList(current, playerGui)" in UI)
+check("player scans are rate limited", "PLAYER_BADGE_RETRY_SECONDS = 25" in UI and "task.wait(0.8)" in UI)
 check("trade polling is enabled", "task.wait(1.5)" in UI)
 check("inventory polling is enabled", "task.wait(5)" in UI)
 check("Supreme refresh interval is 15 minutes", "task.wait(900)" in UI)
+check("player profile inventory feature is documented", "GetFullInventory" in README and "90-second cache" in README)
+check("player profile access limitation is documented", "MM2 itself returns" in README)
 check("history is not presented as real", "Trade history is not persisted" in README)
 check("inactive notifications are not presented as working toggles", 'title(sc, "Notifications", "NOT CONNECTED")' in UI and 'toggle(row(c1, "Trade requests"' not in UI and 'toggle(row(c1, "Item changes"' not in UI and 'toggle(row(c1, "Trade result"' not in UI)
 check("only the connected Supreme source is shown as active", 'U.badge(c3, "SUPREME VALUES · ACTIVE", "good")' in UI and 'local strip = U.chipRow(c3)' not in UI)
