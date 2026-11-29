@@ -1126,7 +1126,7 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     
     	local function refresh()
 		local t = Bridge.GetSample()
-		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
+		cap.Text = "Style: Badge   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
 		local m = mergeList(t.theirs)
 		local unknownMine, unknownTheirs = t.unknownMine or 0, t.unknownTheirs or 0
 		local unknownTotal = unknownMine + unknownTheirs
