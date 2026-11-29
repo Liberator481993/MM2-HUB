@@ -158,12 +158,21 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         if not LiveEngine or LiveEngine.GetStatus().status ~= "ready" then return { theirs = {}, mine = {} } end
         local trade = LiveEngine.GetTrade()
         if not trade then return { theirs = {}, mine = {} } end
-        local function convert(items)
+        local unknownMine, unknownTheirs = 0, 0
+        local function convert(items, side)
             local out = {}
-            for _, item in ipairs(items or {}) do out[#out+1] = { item.name, item.qty or 1 } end
+            for _, item in ipairs(items or {}) do
+                local qty = item.qty or 1
+                out[#out+1] = { item.name, qty }
+                if not item.value then
+                    if side == "mine" then unknownMine = unknownMine + qty else unknownTheirs = unknownTheirs + qty end
+                end
+            end
             return out
         end
-        return { theirs = convert(trade.theirs), mine = convert(trade.mine) }
+        local theirs = convert(trade.theirs, "theirs")
+        local mine = convert(trade.mine, "mine")
+        return { theirs = theirs, mine = mine, unknownMine = unknownMine, unknownTheirs = unknownTheirs }
     end
     function Bridge.UpdateDatabase(done)
         task.spawn(function()
@@ -1078,6 +1087,10 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		local t = Bridge.GetSample()
     		cap.Text = "Style: " .. S.displayMode .. "   ·   Currency: " .. S.currency .. "   ·   Format: " .. S.numFormat
     		local m = mergeList(t.theirs)
+        if #t.mine == 0 and #t.theirs == 0 then
+            sum.Text = "ОЖИДАНИЕ АКТИВНОГО ОБМЕНА"
+            warnL.Visible = false
+        end
     		for i = 1, 3 do
     			local e = m[i]
     			if e then
@@ -1093,9 +1106,14 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     		end
     		local give, get = sumList(t.mine), sumList(t.theirs)
     		local v, diff, pct = verdict(give, get)
-    		sum.Text = v .. "   " .. diffText(diff, pct)
-    		sum.TextColor3 = getColor(VColor[v])
-    		if S.warn and v == "LOSE" and -pct >= S.warnPct then
+    		if #t.mine + #t.theirs > 0 then
+    		    sum.Text = v .. "   " .. diffText(diff, pct)
+    		    sum.TextColor3 = getColor(VColor[v])
+    		end
+    		if (t.unknownMine or 0) + (t.unknownTheirs or 0) > 0 then
+    		    warnL.Visible = true
+    		    warnL.Text = "⚠ Без цены: " .. tostring(t.unknownMine or 0) .. " / " .. tostring(t.unknownTheirs or 0)
+    		elseif S.warn and v == "LOSE" and -pct >= S.warnPct then
     			warnL.Visible = true
     			warnL.Text = "⚠  Unfair trade — you lose " .. string.format("%.0f%%", -pct)
     		else
@@ -1201,12 +1219,23 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     	render = function()
     		fill(giveList, giveTot, trade.mine); fill(getList, getTot, trade.theirs)
     		local give, get = sumList(trade.mine), sumList(trade.theirs)
-    		local v, diff, pct = verdict(give, get)
-    		vL.Text = v; vL.TextColor3 = getColor(VColor[v])
-    		vD.Text = diffText(diff, pct)
-    		tot.Text = "Give " .. fmt(give) .. "   ·   Get " .. fmt(get) .. "   ·   " .. S.system
-    	end
-    	Bus.on("values", function() sysDD.set(S.system); render() end)
+        if #trade.mine == 0 and #trade.theirs == 0 then
+            vL.Text = "ОЖИДАНИЕ"; vL.TextColor3 = getColor("sub")
+            vD.Text = "Открой окно обмена или нажми «Обновить обмен»"
+        elseif give == 0 and get == 0 then
+            vL.Text = "НЕТ VALUE"; vL.TextColor3 = getColor("warn")
+            vD.Text = "Предметы найдены, но числовые цены не сопоставлены"
+        else
+            local v, diff, pct = verdict(give, get)
+            vL.Text = v; vL.TextColor3 = getColor(VColor[v])
+            vD.Text = diffText(diff, pct)
+        end
+        local unknown = (trade.unknownMine or 0) + (trade.unknownTheirs or 0)
+        tot.Text = "Отдаёшь " .. fmt(give) .. " · Получаешь " .. fmt(get) .. " · " .. S.system
+            .. (unknown > 0 and (" · ⚠ без цены: " .. unknown) or "")
+    end
+    Bus.on("values", function() sysDD.set(S.system); render() end)
+    Bus.on("trade", render)
     
     	title(sc, "Integration point", "SLOT")
     	local slot = card(sc, 12)
@@ -1794,6 +1823,20 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                     U.toast("Ошибка загрузки Supreme Values: " .. tostring(err), "bad", true)
                 end
                 Bus.fire("values"); Bus.fire("inventory")
+                task.spawn(function()
+                    local lastTradeSignature = ""
+                    while genv.MM2TH and genv.MM2TH.Bridge == Bridge do
+                        if LiveEngine and LiveEngine.GetStatus().status == "ready" then
+                            local sample = Bridge.GetSample()
+                            local okSig, signature = pcall(function() return HttpService:JSONEncode(sample) end)
+                            if okSig and signature ~= lastTradeSignature then
+                                lastTradeSignature = signature
+                                Bus.fire("trade")
+                            end
+                        end
+                        task.wait(1.5)
+                    end
+                end)
             end)
         end)
     else
