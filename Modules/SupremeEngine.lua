@@ -305,6 +305,10 @@ end
 
 function Engine.GetValueByName(name)
     local entry = byName[norm(name)]
+    if not entry then
+        local cleaned = clean(name)
+        if cleaned:lower():sub(1, 4) == "pet " then entry = byName[norm(cleaned:sub(5))] end
+    end
     if entry == false then return nil, "ambiguous name" end
     if not entry then
         local base, kind = splitName(name)
