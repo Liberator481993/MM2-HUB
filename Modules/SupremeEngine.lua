@@ -305,18 +305,24 @@ end
 local function buildMapping(entries, database)
     local dbByCategory = {}
     local function add(kind, id, item)
-        local name = kind == "Pet" and item.Name or (item.ItemName or item.Name)
-        if not name then return end
-        local candidate = {kind=kind, id=tostring(id), item=item, name=tostring(name)}
-        local key = norm(name)
-        dbByCategory[key] = dbByCategory[key] or {}
-        table.insert(dbByCategory[key], candidate)
-        if kind ~= "Pet" then
-            local base = splitName(name)
-            if norm(base) ~= key then
-                local alias = norm(base)
-                dbByCategory[alias] = dbByCategory[alias] or {}
-                table.insert(dbByCategory[alias], candidate)
+        local candidate = {kind=kind, id=tostring(id), item=item}
+        local names = {}
+        local function addName(value)
+            if value == nil then return end
+            local name = clean(value)
+            if name == "" then return end
+            names[norm(name)] = name
+            if kind ~= "Pet" then
+                local base = splitName(name)
+                names[norm(base)] = base
+            end
+        end
+        addName(kind == "Pet" and (item.Name or item.ItemName) or item.ItemName or item.Name)
+        if item.Name and item.Name ~= item.ItemName then addName(item.Name) end
+        for key in pairs(names) do
+            if key ~= "" then
+                dbByCategory[key] = dbByCategory[key] or {}
+                table.insert(dbByCategory[key], candidate)
             end
         end
     end
@@ -354,21 +360,27 @@ local function buildMapping(entries, database)
         if chroma then base = base:gsub("^Chroma%s+", ""):gsub("^C%.%s+", "") end
         if category == "pets" then base = base:gsub("^Pet%s+", "") end
         local candidates = dbByCategory[norm(base)] or {}
-        local matches = {}
+        local matches, seenCandidates = {}, {}
         for _, candidate in ipairs(candidates) do
-            local item = candidate.item
-            local chromaFlag = item.Chroma
-            local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true" or tostring(chromaFlag) == "1"
-            local itemType = clean(item.ItemType)
-            local itemYear = clean(item.Year)
-            local rarity = clean(item.Rarity):lower()
-            local expected = RARITY[category]
-            local valid = (candidate.kind == "Pet") == (category == "pets")
-                and isChroma == chroma
-                and (not kind or itemType == "" or itemType:lower() == kind:lower())
-                and (not year or itemYear == "" or itemYear == year)
-                and (category == "pets" or not expected or category == "chromas" or category == "misc" or rarity == expected:lower())
-            if valid then matches[#matches+1] = candidate end
+            local candidateKey = candidate.kind .. ":" .. candidate.id
+            if not seenCandidates[candidateKey] then
+                seenCandidates[candidateKey] = true
+                local item = candidate.item
+                local chromaFlag = item.Chroma
+                local rarity = clean(item.Rarity):lower()
+                local isChroma = chromaFlag == true or tostring(chromaFlag):lower() == "true"
+                    or tostring(chromaFlag) == "1" or rarity == "chroma"
+                local itemType = clean(item.ItemType)
+                local itemYear = clean(item.Year)
+                local expected = RARITY[category]
+                local valid = (candidate.kind == "Pet") == (category == "pets")
+                    and isChroma == chroma
+                    and (not kind or itemType == "" or itemType:lower() == kind:lower())
+                    and (not year or itemYear == "" or itemYear == year)
+                    and (category == "pets" or not expected or category == "chromas" or category == "misc"
+                        or rarity == "" or rarity == expected:lower())
+                if valid then matches[#matches+1] = candidate end
+            end
         end
         if #matches == 1 then
             local candidate = matches[1]
