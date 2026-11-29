@@ -1144,10 +1144,17 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         local stale = os.clock() - (tonumber(cached.cachedAt) or 0) >= PLAYER_BADGE_STALE_SECONDS
         if known <= 0 and unknown > 0 then
             badge.Text = "◆ N/A"
-        elseif unknown > 0 or stale then
-            badge.Text = "◆ ≈ " .. fmt(total, "Value")
+        elseif unknown > 0 then
+            -- Unknown values are excluded from the sum; the shown total is a
+            -- lower bound, not an estimate of the complete inventory.
+            badge.Text = "◆ ≥ " .. fmt(total, "Value")
+            badge.TextColor3 = Color3.fromRGB(255, 195, 110)
+        elseif stale then
+            badge.Text = "◆ ~ " .. fmt(total, "Value")
+            badge.TextColor3 = Color3.fromRGB(185, 175, 220)
         else
             badge.Text = "◆ " .. fmt(total, "Value")
+            badge.TextColor3 = Color3.fromRGB(205, 184, 255)
         end
         return not stale
     end
@@ -2105,9 +2112,6 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
                         if LiveEngine and LiveEngine.GetStatus().status == "ready" then
                             if type(LiveEngine.RefreshInventoryTiles) == "function" then
                                 pcall(LiveEngine.RefreshInventoryTiles)
-                            end
-                            if type(LiveEngine.RefreshPlayerValueBadges) == "function" then
-                                pcall(LiveEngine.RefreshPlayerValueBadges)
                             end
                             local okInventory, inventory = pcall(Bridge.GetInventory)
                             if okInventory then
