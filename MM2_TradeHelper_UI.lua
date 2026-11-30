@@ -1174,14 +1174,25 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
 
         for _, node in ipairs(playerGui:GetDescendants()) do
             local nodeName = tostring(node.Name):lower()
-            if node:IsA("GuiObject") and nodeName:find("viewprofile", 1, true)
-                and isNativeGuiVisible(node, playerGui) then
+            local isProfileRoot = (node:IsA("GuiObject") or node:IsA("ScreenGui"))
+                and nodeName:find("viewprofile", 1, true) ~= nil
+            if isProfileRoot and isNativeGuiVisible(node, playerGui) then
                 for _, labelNode in ipairs(node:GetDescendants()) do
                     if labelNode:IsA("TextLabel") or labelNode:IsA("TextButton") then
                         local shownName = tostring(labelNode.Text or ""):gsub("^%[ELITE%]%s*", "")
                         local target = playersByName[shownName]
                         if target then
-                            targets[target] = {root=node, anchor=labelNode}
+                            local root = node
+                            if not root:IsA("GuiObject") then
+                                local current = labelNode.Parent
+                                while current and current ~= node do
+                                    if current:IsA("GuiObject") then root = current end
+                                    current = current.Parent
+                                end
+                            end
+                            if root:IsA("GuiObject") then
+                                targets[target] = {root=root, anchor=labelNode}
+                            end
                             break
                         end
                     end
