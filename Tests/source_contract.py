@@ -46,6 +46,9 @@ check("failed empty load does not publish", "if count == 0 then" in ENGINE and "
 check("incomplete trade is not verdict-labeled", "if incomplete then" in ENGINE and "НЕ ВСЕ ПРЕДМЕТЫ ОЦЕНЕНЫ" in ENGINE)
 
 check("other-player inventory uses MM2 profile RemoteFunction", "GetFullInventory" in ENGINE and "remote:InvokeServer(targetPlayer.Name)" in ENGINE)
+check("profile totals wait for all Supreme value categories", "state.priceCoverageComplete" in ENGINE and "waiting for a full refresh" in ENGINE)
+check("profile values can resolve by exact MM2 image ID", "byImage[image .. \"|\" .. tostring(chroma)]" in ENGINE)
+check("ambiguous profile name/image mappings are not counted as zero", "if item and not ambiguous then return 0, nil, nil, true end" in ENGINE and "local ambiguous = imageAmbiguous" in ENGINE)
 check("player profile inventory cache uses a 30-second TTL", "PLAYER_INVENTORY_CACHE_SECONDS = 30" in ENGINE)
 check("failed player profile requests have a retry cooldown", "PLAYER_INVENTORY_RETRY_SECONDS = 25" in ENGINE)
 check("player profile scans are serialized by the UI queue", "playerScanRunning" in UI and "task.wait(0.8)" in UI)
