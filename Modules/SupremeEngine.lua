@@ -919,7 +919,7 @@ local function resolveProfileValue(kind, id, item)
 
     for _, name in ipairs(names) do
         local value, tier, meta = Engine.GetValueByName(name)
-        if meta ~= nil or value ~= nil or tier ~= nil then
+        if type(meta) == "table" or value ~= nil then
             return tonumber(value) or 0, tier, meta, true
         end
     end
@@ -986,8 +986,11 @@ local function buildPlayerInventory(profile)
     if type(profile.Uniques) == "table" then
         for _, unique in pairs(profile.Uniques) do
             if type(unique) == "table" then
-                local itemId = unique.BaseItem
-                local item = itemId and (dbItems[itemId] or dbItems[tostring(itemId)])
+                local item, resolvedId
+                if unique.BaseItem ~= nil then
+                    item, resolvedId = resolveProfileDatabaseItem(dbItems, "Item", unique.BaseItem)
+                end
+                local itemId = resolvedId or unique.BaseItem
                 if unique.EvoEquipped and item and type(item.Evo) == "table" then
                     local xp = tonumber(unique.XP) or 0
                     local stage = 1
