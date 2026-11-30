@@ -62,7 +62,7 @@ check("other-player inventory uses MM2 profile remote", 'FindFirstChild("GetFull
 check("profile inventory reads MM2 Weapons Owned", "profile.Weapons.Owned" in ENGINE)
 check("profile inventory reads MM2 Pets Owned", "profile.Pets.Owned" in ENGINE)
 check("profile unique and evolution items are included", "profile.Uniques" in ENGINE and "XPRequired" in ENGINE)
-check("player profile inventory cache is bounded", "PLAYER_INVENTORY_CACHE_SECONDS = 90" in ENGINE and "PLAYER_INVENTORY_RETRY_SECONDS = 25" in ENGINE)
+check("player profile inventory cache is bounded", "PLAYER_INVENTORY_CACHE_SECONDS = 30" in ENGINE and "PLAYER_INVENTORY_RETRY_SECONDS = 25" in ENGINE)
 check("player profile scan is serialized", "playerInventoryBusy[cacheKey]" in ENGINE)
 check("profile scans stop cleanly after unload", 'if stopped then\n        playerInventoryBusy[cacheKey] = nil' in ENGINE)
 check("profile GUI item tiles receive native value badges", 'name:find("viewprofile", 1, true)' in ENGINE)
