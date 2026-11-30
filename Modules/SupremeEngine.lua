@@ -27,7 +27,7 @@ local player = Players.LocalPlayer
 local state = {
     status="idle", error=nil, refreshing=false, updatedAt=0, updatedAtWall=0,
     fairPercent=5, valueMode="Supreme Values", duration=0, pages=0,
-    entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0
+    entries=0, mapped=0, inventory=nil, trade=nil, lastScan=0, priceCoverageComplete=false
 }
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
 local stopped = false
@@ -459,6 +459,7 @@ function Engine.Load(force)
     if state.status == "loading" or state.refreshing then return false, "already loading" end
     if not force and state.status == "ready" and os.clock() - state.updatedAt < 900 then return true end
     local hadValues = next(values) ~= nil
+    local hadCompletePriceCoverage = state.priceCoverageComplete == true
     state.refreshing, state.error = true, nil
     if not hadValues then state.status = "loading" end
     local started = os.clock()
@@ -530,6 +531,16 @@ function Engine.Load(force)
     local database, dbError = loadDatabase()
     if not database then return failLoad(dbError) end
     local newMapped, newNames, newImages = buildMapping(entries, database)
+    local currentPriceCoverageComplete = #failed == 0
+    for _, category in ipairs(CATEGORIES) do
+        if not parsedByCategory[category] or parsedByCategory[category] <= 0 then
+            currentPriceCoverageComplete = false
+            break
+        end
+    end
+    -- A previously complete set remains complete during a partial refresh
+    -- because its last-good mappings are retained below.
+    state.priceCoverageComplete = currentPriceCoverageComplete or hadCompletePriceCoverage
     -- If a category did not load or returned no usable cards, retain its last
     -- good mappings rather than making an entire group of inventory items lose
     -- their prices during a temporary source outage.
@@ -843,7 +854,9 @@ function Engine.GetPlayerInventoryError(target)
     local targetPlayer = resolveProfileTarget(target)
     if not targetPlayer then return "Player not found" end
     local entry = playerInventoryErrors[getPlayerCacheKey(targetPlayer)]
-    return entry and entry.message or nil
+    if entry then return entry.message end
+    if not state.priceCoverageComplete then return "Supreme Values categories are incomplete" end
+    return nil
 end
 
 local function resolveProfileDatabaseItem(lookup, kind, rawId)
@@ -895,6 +908,22 @@ local function resolveProfileValue(kind, id, item)
         return tonumber(direct.value) or 0, direct.tier, direct, true
     end
 
+    if item then
+        local image = assetId(item.Image or item.ImageId or item.ImageID)
+        if image then
+            local chromaFlag = item.Chroma
+            local rarity = clean(item.Rarity):lower()
+            local chroma = chromaFlag == true or tostring(chromaFlag):lower() == "true"
+                or tostring(chromaFlag) == "1" or rarity == "chroma"
+            local imageEntry = byImage[image .. "|" .. tostring(chroma)]
+            if type(imageEntry) == "table" then
+                return tonumber(imageEntry.value) or 0, imageEntry.tier, imageEntry, true
+            elseif imageEntry == false then
+                return nil, nil, nil, false
+            end
+        end
+    end
+
     local names, seen = {}, {}
     local function addName(candidate)
         if candidate == nil then return end
@@ -921,15 +950,21 @@ local function resolveProfileValue(kind, id, item)
     end
     addName(id)
 
+    local ambiguous = false
     for _, name in ipairs(names) do
         local value, tier, meta = Engine.GetValueByName(name)
         if type(meta) == "table" or value ~= nil then
             return tonumber(value) or 0, tier, meta, true
         end
+        local directName = byName[norm(name)]
+        local baseName = splitName(name)
+        local baseEntry = byName[norm(baseName)]
+        if directName == false or baseEntry == false then ambiguous = true end
     end
-    -- A real MM2 database record is a known item. If Supreme Values has no
-    -- numeric listing for it, it contributes zero to the Supreme numeric total.
-    if item then return 0, nil, nil, true end
+    -- A real MM2 database record absent from a complete Supreme category has
+    -- no numeric listing and contributes zero. Ambiguous names are NOT zero:
+    -- they remain unresolved until the exact ID/image mapping is fixed.
+    if item and not ambiguous then return 0, nil, nil, true end
     return nil, nil, nil, false
 end
 
@@ -1057,6 +1092,9 @@ end
 function Engine.GetPlayerInventory(target, force)
     if stopped then return nil, "engine stopped" end
     if state.status ~= "ready" then return nil, "Supreme Values are not ready" end
+    if not state.priceCoverageComplete then
+        return nil, "Supreme Values categories are incomplete; waiting for a full refresh"
+    end
     local targetPlayer = resolveProfileTarget(target)
     if not targetPlayer then return nil, "player not found in this server" end
 
