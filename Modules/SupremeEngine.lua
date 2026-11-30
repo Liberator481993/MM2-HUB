@@ -908,6 +908,7 @@ local function resolveProfileValue(kind, id, item)
         return tonumber(direct.value) or 0, direct.tier, direct, true
     end
 
+    local imageAmbiguous = false
     if item then
         local image = assetId(item.Image or item.ImageId or item.ImageID)
         if image then
@@ -919,7 +920,7 @@ local function resolveProfileValue(kind, id, item)
             if type(imageEntry) == "table" then
                 return tonumber(imageEntry.value) or 0, imageEntry.tier, imageEntry, true
             elseif imageEntry == false then
-                return nil, nil, nil, false
+                imageAmbiguous = true -- continue to the stronger name/ID match
             end
         end
     end
@@ -950,7 +951,7 @@ local function resolveProfileValue(kind, id, item)
     end
     addName(id)
 
-    local ambiguous = false
+    local ambiguous = imageAmbiguous
     for _, name in ipairs(names) do
         local value, tier, meta = Engine.GetValueByName(name)
         if type(meta) == "table" or value ~= nil then
