@@ -58,6 +58,10 @@ check("recognized items without Supreme numeric listings contribute zero", "if i
 check("profile quantities can be read from numeric or table records", "rawAmount.Amount or rawAmount.amount" in ENGINE and "rawAmount.Quantity or rawAmount.quantity" in ENGINE)
 check("player profile totals follow the selected Trade Checker valuation mode", "recalculatePlayerInventoryTotal" in ENGINE and "profile total did not follow Trade Checker rarity weighting" in ENGINE)
 check("profile inventory parses weapons, pets and unique weapons", "profile.Weapons.Owned" in ENGINE and "profile.Pets.Owned" in ENGINE and "profile.Uniques" in ENGINE)
+check("opened profiles reuse MM2 native PlayerInventories", "ViewProfileModule" in ENGINE and "PlayerInventories" in ENGINE)
+check("native profile inventory uses MM2-rendered weapon and pet sections", "generatedInventory.Data.Weapons" in ENGINE and "generatedInventory.Data.Pets" in ENGINE)
+check("native profile parser does not double-add raw unique items", "raw Uniques list a second time" in ENGINE)
+check("native profile inventory regression fixture verifies exact total", "native profile inventory total/stack aggregation failed" in ENGINE)
 check("profile totals are not presented as partial numeric sums", '"НЕ ВСЕ ПРЕДМЕТЫ"' in UI and '"Total Value: item mapping required"' in UI)
 check("player total badges are removed when engine stops", 'node.Name == "__MM2TH_PlayerTotal"' in ENGINE)
 
