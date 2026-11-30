@@ -816,7 +816,7 @@ end
 -- MM2's own ViewProfileModule calls this RemoteFunction to build another
 -- player's visible profile inventory. Use that same public in-game profile
 -- path; do not inspect arbitrary client/server state or guess hidden items.
-local PLAYER_INVENTORY_CACHE_SECONDS = 90
+local PLAYER_INVENTORY_CACHE_SECONDS = 30
 local PLAYER_INVENTORY_RETRY_SECONDS = 25
 
 local function resolveProfileTarget(target)
@@ -846,41 +846,122 @@ function Engine.GetPlayerInventoryError(target)
     return entry and entry.message or nil
 end
 
+local function resolveProfileDatabaseItem(lookup, kind, rawId)
+    local id = tostring(rawId)
+    local item = lookup[rawId] or lookup[id]
+    if not item and tonumber(id) then item = lookup[tonumber(id)] end
+    if item then return item, id end
+
+    -- Some profile payloads use the display name where Database.Sync uses an
+    -- internal key. Resolve only a unique database match; never guess between
+    -- same-named normal/Chroma variants.
+    local wanted = norm(id)
+    local found, foundId
+    if wanted ~= "" then
+        for dbId, candidate in pairs(lookup) do
+            if type(candidate) == "table" then
+                local names = {
+                    kind == "Pet" and candidate.Name or candidate.ItemName,
+                    candidate.Name,
+                    displayName(kind, candidate)
+                }
+                local matches = false
+                for _, candidateName in ipairs(names) do
+                    if candidateName ~= nil and norm(candidateName) == wanted then
+                        matches = true
+                        break
+                    end
+                end
+                if matches then
+                    if found and tostring(foundId) ~= tostring(dbId) then
+                        return nil, id -- ambiguous database identity
+                    end
+                    found, foundId = candidate, dbId
+                end
+            end
+        end
+    end
+    return found, foundId and tostring(foundId) or id
+end
+
+local function resolveProfileValue(kind, id, item)
+    local prefix = kind == "Pet" and "Pet:" or "Item:"
+    local direct = values[prefix .. tostring(id)]
+    if type(direct) == "table" then
+        return tonumber(direct.value) or 0, direct.tier, direct, true
+    end
+
+    local names, seen = {}, {}
+    local function addName(candidate)
+        if candidate == nil then return end
+        local name = clean(candidate)
+        local key = norm(name)
+        if name ~= "" and key ~= "" and not seen[key] then
+            seen[key] = true
+            names[#names+1] = name
+        end
+    end
+    if item then
+        addName(displayName(kind, item))
+        addName(kind == "Pet" and item.Name or item.ItemName)
+        addName(item.Name)
+        if kind ~= "Pet" then
+            local base = clean(item.ItemName or item.Name)
+            local itemType = clean(item.ItemType)
+            if itemType ~= "" then addName(base .. " " .. itemType) end
+            local rarity = clean(item.Rarity):lower()
+            local chroma = item.Chroma == true or tostring(item.Chroma):lower() == "true"
+                or tostring(item.Chroma) == "1" or rarity == "chroma"
+            if chroma then addName("Chroma " .. base) end
+        end
+    end
+    addName(id)
+
+    for _, name in ipairs(names) do
+        local value, tier, meta = Engine.GetValueByName(name)
+        if meta ~= nil or value ~= nil or tier ~= nil then
+            return tonumber(value) or 0, tier, meta, true
+        end
+    end
+    -- A real MM2 database record is a known item. If Supreme Values has no
+    -- numeric listing for it, it contributes zero to the Supreme numeric total.
+    if item then return 0, nil, nil, true end
+    return nil, nil, nil, false
+end
+
 local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount)
     local lookup = kind == "Pet" and dbPets or dbItems
-    local id = itemId
-    local item = lookup[id] or lookup[tostring(id)]
-    if not item and tonumber(id) then item = lookup[tonumber(id)] end
+    local item, resolvedId = resolveProfileDatabaseItem(lookup, kind, itemId)
+    local id = resolvedId or tostring(itemId)
     local amount = tonumber(rawAmount)
+    if amount == nil and type(rawAmount) == "table" then
+        amount = tonumber(rawAmount.Amount or rawAmount.amount
+            or rawAmount.Quantity or rawAmount.quantity or rawAmount.Count or rawAmount.count)
+    end
     if amount == nil then amount = 1 end
     if amount <= 0 then return end
     amount = math.max(1, math.floor(amount))
 
-    local direct = values[(kind == "Pet" and "Pet:" or "Item:") .. tostring(id)]
-    local name = item and displayName(kind, item)
-        or (type(direct) == "table" and direct.name)
-        or clean(id)
-    if name == "" then name = "Unknown item (" .. tostring(id) .. ")" end
+    local value, tier, meta, recognized = resolveProfileValue(kind, id, item)
+    local name = (meta and meta.name) or (item and displayName(kind, item))
+        or clean(itemId)
+    if name == "" then name = "Unknown item (" .. tostring(itemId) .. ")" end
 
-    local value, tier, meta
-    if type(direct) == "table" then
-        value, tier, meta = direct.value, direct.tier, direct
-    else
-        value, tier, meta = Engine.GetValueByName(name)
-    end
-    -- Aggregate by the real MM2 item ID, not its display name: different IDs
-    -- can share a label and must never be merged accidentally.
+    -- Aggregate by canonical MM2 database ID. Duplicate stacks and separate
+    -- profile sections for the same item are merged exactly once by quantity.
     local key = (kind == "Pet" and "Pet:" or "Item:") .. tostring(id)
     local existing = resultByName[key]
     if existing then
         existing.qty = existing.qty + amount
-        if not existing.value and value then
-            existing.value, existing.tier, existing.category = value, tier, meta and meta.category
+        if existing.unknown and recognized then
+            existing.value, existing.tier, existing.category = value or 0, tier, meta and meta.category
+            existing.unknown = false
         end
     else
         resultByName[key] = {
-            itemName=name, qty=amount, value=value, tier=tier,
-            category=meta and meta.category, unknown=not value
+            itemName=name, qty=amount, value=recognized and (value or 0) or nil,
+            tier=tier, category=meta and meta.category, unknown=not recognized,
+            itemId=tostring(id), kind=kind
         }
     end
 end
@@ -927,8 +1008,8 @@ local function buildPlayerInventory(profile)
     local items, total, known, unknown = {}, 0, 0, 0
     for _, entry in pairs(aggregated) do
         items[#items+1] = entry
-        if tonumber(entry.value) and tonumber(entry.value) > 0 then
-            total = total + tonumber(entry.value) * entry.qty
+        if not entry.unknown then
+            total = total + (tonumber(entry.value) or 0) * entry.qty
             known = known + entry.qty
         else
             unknown = unknown + entry.qty
@@ -949,13 +1030,14 @@ local function recalculatePlayerInventoryTotal(inventory)
     local rawTotal, selectedTotal = 0, 0
     for _, item in ipairs(inventory.items or {}) do
         local value = tonumber(item.value)
-        if value and value > 0 then
+        if not item.unknown then
             local quantity = math.max(1, tonumber(item.qty) or 1)
-            rawTotal = rawTotal + value * quantity
-            local selectedValue = value
-            if state.valueMode == "Rarity Weighted" then
+            local knownValue = math.max(0, value or 0)
+            rawTotal = rawTotal + knownValue * quantity
+            local selectedValue = knownValue
+            if state.valueMode == "Rarity Weighted" and knownValue > 0 then
                 local rarity = item.category == "chromas" and "Chroma" or RARITY[item.category]
-                selectedValue = value * (1 + (RARITY_BOOST[rarity] or 0))
+                selectedValue = knownValue * (1 + (RARITY_BOOST[rarity] or 0))
             end
             selectedTotal = selectedTotal + selectedValue * quantity
         end
