@@ -32,6 +32,7 @@ local state = {
 local values, byName, byImage, dbItems, dbPets = {}, {}, {}, {}, {}
 local stopped = false
 local playerInventoryCache, playerInventoryBusy, playerInventoryLastAttempt, playerInventoryErrors = {}, {}, {}, {}
+local viewProfileModuleCache
 
 local function clean(v)
     return tostring(v or ""):gsub("[%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -969,9 +970,10 @@ local function resolveProfileValue(kind, id, item)
     return nil, nil, nil, false
 end
 
-local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount)
+local function addProfileInventoryItem(resultByName, kind, itemId, rawAmount, itemHint)
     local lookup = kind == "Pet" and dbPets or dbItems
     local item, resolvedId = resolveProfileDatabaseItem(lookup, kind, itemId)
+    if not item and type(itemHint) == "table" then item = itemHint end
     local id = resolvedId or tostring(itemId)
     local amount = tonumber(rawAmount)
     if amount == nil and type(rawAmount) == "table" then
@@ -1068,6 +1070,76 @@ local function buildPlayerInventory(profile)
     }
 end
 
+local function buildPlayerInventoryFromNative(generatedInventory)
+    if type(generatedInventory) ~= "table" or type(generatedInventory.Data) ~= "table"
+        or type(generatedInventory.Data.Weapons) ~= "table" then
+        return nil, "MM2 native profile inventory has an unexpected format"
+    end
+
+    local aggregated = {}
+    local function scanSections(sections, kind)
+        if type(sections) ~= "table" then return end
+        for _, section in pairs(sections) do
+            if type(section) == "table" then
+                for itemKey, itemData in pairs(section) do
+                    if type(itemData) == "table" then
+                        local itemId = itemData.DataID or itemKey
+                        local quantity = itemData.Amount or itemData.amount or 1
+                        addProfileInventoryItem(aggregated, kind, itemId, quantity, itemData)
+                    end
+                end
+            end
+        end
+    end
+
+    -- This is the exact inventory table MM2's ViewProfileModule creates for
+    -- its own profile UI. It already contains stack Amounts and resolved Evo
+    -- stages, so don't separately add the raw Uniques list a second time.
+    scanSections(generatedInventory.Data.Weapons, "Item")
+    scanSections(generatedInventory.Data.Pets, "Pet")
+
+    local items, total, known, unknown = {}, 0, 0, 0
+    for _, entry in pairs(aggregated) do
+        items[#items+1] = entry
+        if not entry.unknown then
+            total = total + (tonumber(entry.value) or 0) * entry.qty
+            known = known + entry.qty
+        else
+            unknown = unknown + entry.qty
+        end
+    end
+    table.sort(items, function(a, b)
+        if a.itemName ~= b.itemName then return a.itemName < b.itemName end
+        return a.qty < b.qty
+    end)
+    return {
+        items=items, total=total, known=known, unknown=unknown,
+        count=known+unknown, status=unknown > 0 and "partial" or "ready",
+        source="MM2 ViewProfileModule"
+    }
+end
+
+local function getNativeViewProfileInventory(targetPlayer)
+    if not targetPlayer then return nil end
+    if not viewProfileModuleCache then
+        local modules = ReplicatedStorage:FindFirstChild("Modules")
+        local moduleScript = modules and modules:FindFirstChild("ViewProfileModule")
+        if moduleScript and moduleScript:IsA("ModuleScript") then
+            local ok, module = pcall(require, moduleScript)
+            if ok and type(module) == "table" then
+                viewProfileModuleCache = module
+            end
+        end
+    end
+    local module = viewProfileModuleCache
+    local inventories = module and module.PlayerInventories
+    local generated = type(inventories) == "table" and inventories[targetPlayer.Name] or nil
+    if type(generated) == "table" and type(generated.Data) == "table" then
+        return generated
+    end
+    return nil
+end
+
 local function recalculatePlayerInventoryTotal(inventory)
     if type(inventory) ~= "table" then return end
     local rawTotal, selectedTotal = 0, 0
@@ -1100,8 +1172,32 @@ function Engine.GetPlayerInventory(target, force)
     if not targetPlayer then return nil, "player not found in this server" end
 
     local cacheKey = getPlayerCacheKey(targetPlayer)
-    local cached = playerInventoryCache[cacheKey]
     local now = os.clock()
+
+    -- When the user has opened this player's official MM2 profile, consume
+    -- the exact inventory object MM2 already generated for that screen.
+    -- This includes the same stack amounts and equipped Evolution stage.
+    local nativeProfile = getNativeViewProfileInventory(targetPlayer)
+    if nativeProfile then
+        local nativeOk, nativeInventory, nativeError = pcall(buildPlayerInventoryFromNative, nativeProfile)
+        if nativeOk and nativeInventory then
+            recalculatePlayerInventoryTotal(nativeInventory)
+            nativeInventory.cachedAt = now
+            nativeInventory.fetchedAt = os.time()
+            nativeInventory.playerName = targetPlayer.Name
+            nativeInventory.userId = targetPlayer.UserId
+            playerInventoryCache[cacheKey] = nativeInventory
+            playerInventoryErrors[cacheKey] = nil
+            return nativeInventory
+        elseif not nativeOk or nativeError then
+            playerInventoryErrors[cacheKey] = {
+                message="MM2 profile inventory parse failed: " .. tostring(nativeError or nativeInventory),
+                at=now
+            }
+        end
+    end
+
+    local cached = playerInventoryCache[cacheKey]
     if not force and cached and now - (cached.cachedAt or 0) < PLAYER_INVENTORY_CACHE_SECONDS then
         return cached
     end
