@@ -1348,23 +1348,32 @@ function Engine.SelfTest()
             ["Pet:Dog"]={name="Dog", value=5, category="pets"}
         }
         dbItems = {
-            Seer={ItemName="Seer", ItemType="Knife", Rarity="Godly"}
+            Seer={ItemName="Seer", ItemType="Knife", Rarity="Godly"},
+            CommonKnife={ItemName="Basic", ItemType="Knife", Rarity="Common"}
         }
         dbPets = {
             Dog={Name="Dog", Rarity="Common"}
         }
         local profileInventory, profileError = buildPlayerInventory({
-            Weapons={Owned={Seer=2, Mystery=2}},
+            Weapons={Owned={Seer=2, ["Basic Knife"]=3, CommonKnife=1}},
             Pets={Owned={Dog=3}},
             Uniques={{BaseItem="Seer"}}
         })
         assert(profileInventory and not profileError, "profile inventory fixture did not parse")
         assert(profileInventory.total == 45, "profile duplicate/unique total calculation failed")
-        assert(profileInventory.known == 6 and profileInventory.unknown == 2,
-            "profile known/unknown item counts failed")
-        assert(profileInventory.count == 8 and profileInventory.status == "partial",
-            "profile inventory partial status failed")
-        assert(#profileInventory.items == 3, "profile inventory item aggregation failed")
+        assert(profileInventory.known == 10 and profileInventory.unknown == 0,
+            "known zero-value database items were not counted as resolved")
+        assert(profileInventory.count == 10 and profileInventory.status == "ready",
+            "fully resolved profile was not marked ready")
+        assert(#profileInventory.items == 3, "profile ID/name aliases were not merged")
+        local partialInventory = buildPlayerInventory({
+            Weapons={Owned={Seer=2, Mystery=2}},
+            Pets={Owned={Dog=3}}
+        })
+        assert(partialInventory and partialInventory.known == 5 and partialInventory.unknown == 2,
+            "truly unresolved profile item detection failed")
+        assert(partialInventory.status == "partial",
+            "unresolved profile item status failed")
         local savedMode = state.valueMode
         state.valueMode = "Rarity Weighted"
         recalculatePlayerInventoryTotal(profileInventory)
@@ -1391,7 +1400,7 @@ function Engine.Stop()
     local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
     if playerGui then
         for _, node in ipairs(playerGui:GetDescendants()) do
-            if node.Name == "__MM2TH_LiveValueBadge" or node.Name == "__MM2TH_LiveTradeSummary" or node.Name == "__MM2TH_PlayerTotal" then
+            if node.Name == "__MM2TH_LiveValueBadge" or node.Name == "__MM2TH_LiveTradeSummary" or node.Name == "__MM2TH_PlayerTotal" or node.Name == "__MM2TH_ProfileTotal" then
                 pcall(function() node:Destroy() end)
             end
         end
