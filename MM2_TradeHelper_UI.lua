@@ -1045,8 +1045,8 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
     -- started for rows that are currently visible in the in-game leaderboard.
     local playerScanRunning = false
     local playerScanLast = {}
-    local PLAYER_BADGE_STALE_SECONDS = 90
-    local PLAYER_BADGE_RETRY_SECONDS = 25
+    local PLAYER_BADGE_STALE_SECONDS = 30
+    local PLAYER_BADGE_RETRY_SECONDS = 15
 
     local function isNativeGuiVisible(object, root)
         local current = object
@@ -1148,29 +1148,103 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
 
         local cached = Bridge.GetCachedPlayerInventory(target)
         if not cached then
-            badge.Text = Bridge.GetPlayerInventoryError(target) and "◆ N/A" or "◆ …"
+            badge.Text = Bridge.GetPlayerInventoryError(target) and "ПОВТОР" or "СКАН..."
             return false
         end
 
         local total = tonumber(cached.total) or 0
-        local known = tonumber(cached.known) or 0
         local unknown = tonumber(cached.unknown) or 0
         local stale = os.clock() - (tonumber(cached.cachedAt) or 0) >= PLAYER_BADGE_STALE_SECONDS
-        if known <= 0 and unknown > 0 then
-            badge.Text = "◆ N/A"
-        elseif unknown > 0 then
-            -- Unknown values are excluded from the sum; the shown total is a
-            -- lower bound, not an estimate of the complete inventory.
-            badge.Text = "◆ ≥ " .. fmt(total, "Value")
+        if unknown > 0 then
+            -- Never present a partial sum as the player's complete total.
+            badge.Text = "НЕ ВСЕ ПРЕДМЕТЫ"
             badge.TextColor3 = Color3.fromRGB(255, 195, 110)
-        elseif stale then
-            badge.Text = "◆ ~ " .. fmt(total, "Value")
-            badge.TextColor3 = Color3.fromRGB(185, 175, 220)
         else
             badge.Text = "◆ " .. fmt(total, "Value")
             badge.TextColor3 = Color3.fromRGB(205, 184, 255)
         end
-        return not stale
+        return not stale and unknown == 0
+    end
+
+    local function collectNativeProfileTargets(playerGui)
+        local targets, playersByName = {}, {}
+        for _, target in ipairs(Players:GetPlayers()) do
+            playersByName[target.Name] = target
+        end
+
+        for _, node in ipairs(playerGui:GetDescendants()) do
+            local nodeName = tostring(node.Name):lower()
+            if node:IsA("GuiObject") and nodeName:find("viewprofile", 1, true)
+                and isNativeGuiVisible(node, playerGui) then
+                for _, labelNode in ipairs(node:GetDescendants()) do
+                    if labelNode:IsA("TextLabel") or labelNode:IsA("TextButton") then
+                        local shownName = tostring(labelNode.Text or ""):gsub("^%[ELITE%]%s*", "")
+                        local target = playersByName[shownName]
+                        if target then
+                            targets[target] = {root=node, anchor=labelNode}
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        return targets
+    end
+
+    local function paintProfileTotal(root, target, anchor)
+        if not root or not root.Parent then return end
+        local badge = root:FindFirstChild("__MM2TH_ProfileTotal")
+        if not badge then
+            badge = Instance.new("TextLabel")
+            badge.Name = "__MM2TH_ProfileTotal"
+            badge.BackgroundColor3 = Color3.fromRGB(28, 22, 43)
+            badge.BackgroundTransparency = 0.08
+            badge.BorderSizePixel = 0
+            badge.Font = Enum.Font.GothamBold
+            badge.TextSize = 11
+            badge.TextColor3 = Color3.fromRGB(220, 205, 255)
+            badge.TextXAlignment = Enum.TextXAlignment.Left
+            badge.TextYAlignment = Enum.TextYAlignment.Center
+            badge.TextWrapped = false
+            badge.TextTruncate = Enum.TextTruncate.AtEnd
+            badge.ZIndex = root.ZIndex + 12
+            badge.Parent = root
+            local round = Instance.new("UICorner")
+            round.CornerRadius = UDim.new(0, 6)
+            round.Parent = badge
+            local outline = Instance.new("UIStroke")
+            outline.Color = Color3.fromRGB(126, 91, 190)
+            outline.Transparency = 0.45
+            outline.Thickness = 1
+            outline.Parent = badge
+        end
+
+        local x, y = 10, 10
+        if anchor and anchor:IsA("GuiObject") then
+            x = math.max(8, anchor.AbsolutePosition.X - root.AbsolutePosition.X)
+            y = anchor.AbsolutePosition.Y - root.AbsolutePosition.Y + anchor.AbsoluteSize.Y + 5
+        end
+        badge.Position = UDim2.fromOffset(x, math.max(6, y))
+        badge.Size = UDim2.new(1, -x - 10, 0, 22)
+        badge.Visible = true
+        badge.ZIndex = root.ZIndex + 12
+
+        local cached = Bridge.GetCachedPlayerInventory(target)
+        if not cached then
+            badge.Text = Bridge.GetPlayerInventoryError(target) and "Total Value: retrying" or "Total Value: scanning..."
+            badge.TextColor3 = Color3.fromRGB(205, 190, 235)
+            return false
+        end
+
+        local unknown = tonumber(cached.unknown) or 0
+        if unknown > 0 then
+            badge.Text = "Total Value: item mapping required"
+            badge.TextColor3 = Color3.fromRGB(255, 195, 110)
+            return false
+        end
+        badge.Text = "Total Value: " .. fmt(tonumber(cached.total) or 0, "Value")
+        badge.TextColor3 = Color3.fromRGB(220, 205, 255)
+        return os.clock() - (tonumber(cached.cachedAt) or 0) < PLAYER_BADGE_STALE_SECONDS
     end
 
     local function refreshNativePlayerTotals()
@@ -1179,20 +1253,32 @@ local __MM2TH_BOOT_OK, __MM2TH_BOOT_ERR = xpcall(function()
         if not playerGui then return end
 
         local rows = collectNativePlayerRows(playerGui)
-        local queue = {}
+        local profiles = collectNativeProfileTargets(playerGui)
+        local queue, queued = {}, {}
         local now = os.clock()
+
+        local function scheduleTarget(target, fresh)
+            local cached = Bridge.GetCachedPlayerInventory(target)
+            local cacheAge = cached and (now - (tonumber(cached.cachedAt) or 0)) or math.huge
+            local key = tostring(target.UserId or target.Name)
+            local last = playerScanLast[key]
+            if (not fresh or cacheAge >= PLAYER_BADGE_STALE_SECONDS)
+                and not queued[target]
+                and (last == nil or now - last >= PLAYER_BADGE_RETRY_SECONDS) then
+                queue[#queue+1] = target
+                queued[target] = true
+                playerScanLast[key] = now
+            end
+        end
+
         for target, row in pairs(rows) do
             if row.Parent and isNativeGuiVisible(row, playerGui) then
-                local fresh = paintPlayerTotal(row, target)
-                local cached = Bridge.GetCachedPlayerInventory(target)
-                local cacheAge = cached and (now - (tonumber(cached.cachedAt) or 0)) or math.huge
-                local key = tostring(target.UserId or target.Name)
-                local last = playerScanLast[key]
-                if (not fresh or cacheAge >= PLAYER_BADGE_STALE_SECONDS)
-                    and (last == nil or now - last >= PLAYER_BADGE_RETRY_SECONDS) then
-                    queue[#queue+1] = target
-                    playerScanLast[key] = now
-                end
+                scheduleTarget(target, paintPlayerTotal(row, target))
+            end
+        end
+        for target, profile in pairs(profiles) do
+            if profile.root and profile.root.Parent then
+                scheduleTarget(target, paintProfileTotal(profile.root, target, profile.anchor))
             end
         end
 
