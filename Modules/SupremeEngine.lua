@@ -1505,6 +1505,26 @@ function Engine.SelfTest()
         assert(profileInventory.count == 10 and profileInventory.status == "ready",
             "fully resolved profile was not marked ready")
         assert(#profileInventory.items == 3, "profile ID/name aliases were not merged")
+        local nativeProfileInventory, nativeProfileError = buildPlayerInventoryFromNative({
+            Data={
+                Weapons={
+                    Current={
+                        Seer={DataID="Seer", Amount=2, ItemName="Seer", ItemType="Knife", Rarity="Godly"},
+                        ["Basic Knife"]={DataID="CommonKnife", Amount=4, ItemName="Basic", ItemType="Knife", Rarity="Common"},
+                        UniqueSeer={DataID="Seer", Amount=1, ItemName="Seer", ItemType="Knife", Rarity="Godly"}
+                    },
+                    Classic={}, Christmas={}, Halloween={}
+                },
+                Pets={Current={Dog={DataID="Dog", Amount=3, Name="Dog", Rarity="Common"}}}
+            }
+        })
+        assert(nativeProfileInventory and not nativeProfileError,
+            "MM2 native ViewProfile inventory parser failed")
+        assert(nativeProfileInventory.total == 45 and nativeProfileInventory.known == 10
+            and nativeProfileInventory.unknown == 0,
+            "native profile inventory total/stack aggregation failed")
+        assert(#nativeProfileInventory.items == 3,
+            "native profile inventory double-counted or failed to merge item IDs")
         local partialInventory = buildPlayerInventory({
             Weapons={Owned={Seer=2, Mystery=2}},
             Pets={Owned={Dog=3}}
