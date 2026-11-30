@@ -54,7 +54,7 @@ check("failed player profile requests have a retry cooldown", "PLAYER_INVENTORY_
 check("player profile scans are serialized by the UI queue", "playerScanRunning" in UI and "task.wait(0.8)" in UI)
 check("profile inventory aggregation keys by MM2 item ID", 'local key = (kind == "Pet" and "Pet:" or "Item:") .. tostring(id)' in ENGINE)
 check("profile database aliases resolve to a canonical MM2 ID", "resolveProfileDatabaseItem" in ENGINE and "ambiguous database identity" in ENGINE)
-check("recognized items without Supreme numeric listings contribute zero", "if item then return 0, nil, nil, true end" in ENGINE)
+check("recognized items without Supreme numeric listings contribute zero", "if item and not ambiguous then return 0, nil, nil, true end" in ENGINE)
 check("profile quantities can be read from numeric or table records", "rawAmount.Amount or rawAmount.amount" in ENGINE and "rawAmount.Quantity or rawAmount.quantity" in ENGINE)
 check("player profile totals follow the selected Trade Checker valuation mode", "recalculatePlayerInventoryTotal" in ENGINE and "profile total did not follow Trade Checker rarity weighting" in ENGINE)
 check("profile inventory parses weapons, pets and unique weapons", "profile.Weapons.Owned" in ENGINE and "profile.Pets.Owned" in ENGINE and "profile.Uniques" in ENGINE)
@@ -69,7 +69,7 @@ check("player profile inventory cache is bounded", "PLAYER_INVENTORY_CACHE_SECON
 check("player profile scan is serialized", "playerInventoryBusy[cacheKey]" in ENGINE)
 check("profile scans stop cleanly after unload", 'if stopped then\n        playerInventoryBusy[cacheKey] = nil' in ENGINE)
 check("profile GUI item tiles receive native value badges", 'name:find("viewprofile", 1, true)' in ENGINE)
-check("unresolved profile IDs stay distinct from recognized zero-value items", "unknown=not recognized" in ENGINE and "if item then return 0, nil, nil, true end" in ENGINE and "status=unknown > 0 and \"partial\" or \"ready\"" in ENGINE)
+check("unresolved profile IDs stay distinct from recognized zero-value items", "unknown=not recognized" in ENGINE and "if item and not ambiguous then return 0, nil, nil, true end" in ENGINE and "status=unknown > 0 and \"partial\" or \"ready\"" in ENGINE)
 
 check("bridge checks non-empty replacement database", "if not dbOk or #newDB == 0 then" in UI)
 check("bridge swaps database only after validation", UI.find("if not dbOk or #newDB == 0 then") < UI.find("wipe(DB); wipe(DBIndex)"))
