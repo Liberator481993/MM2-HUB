@@ -860,14 +860,18 @@ local function resolveProfileDatabaseItem(lookup, kind, rawId)
     if wanted ~= "" then
         for dbId, candidate in pairs(lookup) do
             if type(candidate) == "table" then
-                local names = {
-                    kind == "Pet" and candidate.Name or candidate.ItemName,
-                    candidate.Name,
-                    displayName(kind, candidate)
-                }
+                local names = {}
+                local function addCandidateName(candidateName)
+                    if candidateName ~= nil and clean(candidateName) ~= "" then
+                        names[#names+1] = candidateName
+                    end
+                end
+                addCandidateName(kind == "Pet" and candidate.Name or candidate.ItemName)
+                addCandidateName(candidate.Name)
+                addCandidateName(displayName(kind, candidate))
                 local matches = false
                 for _, candidateName in ipairs(names) do
-                    if candidateName ~= nil and norm(candidateName) == wanted then
+                    if norm(candidateName) == wanted then
                         matches = true
                         break
                     end
